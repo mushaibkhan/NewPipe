@@ -374,8 +374,21 @@ public final class ThemeHelper {
         } else {
             // Auto mode - evaluate whether to use Grid based on screen real estate.
             final Configuration configuration = context.getResources().getConfiguration();
-            final boolean useGrid = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-                    && configuration.isLayoutSizeAtLeast(Configuration.SCREENLAYOUT_SIZE_LARGE);
+            final int widthDp = configuration.screenWidthDp;
+            final int swDp = configuration.smallestScreenWidthDp;
+            final boolean isLandscape = configuration.orientation
+                    == Configuration.ORIENTATION_LANDSCAPE;
+            final boolean isLargeScreen = configuration.isLayoutSizeAtLeast(
+                    Configuration.SCREENLAYOUT_SIZE_LARGE);
+            final boolean isCar = DeviceUtils.isCar(context);
+            final boolean isTablet = DeviceUtils.isTablet(context);
+            final boolean isTv = DeviceUtils.isTv(context);
+
+            final boolean useGrid = widthDp >= 540
+                    || swDp >= 540
+                    || isCar
+                    || isTv
+                    || (isLandscape && (widthDp >= 480 || isLargeScreen || isTablet));
             if (useGrid) {
                 result = ItemViewMode.GRID;
             } else {

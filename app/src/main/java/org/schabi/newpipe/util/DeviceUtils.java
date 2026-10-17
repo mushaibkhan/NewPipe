@@ -248,6 +248,26 @@ public final class DeviceUtils {
         return false;
     }
 
+    /**
+     * Checks if the device is in car mode (e.g. Android Automotive OS, Android Auto,
+     * or head unit running in car UI mode).
+     * @param context the context to use for services and package manager.
+     * @return true if the device is a car head unit or automotive display.
+     */
+    public static boolean isCar(final Context context) {
+        if (context == null) {
+            return false;
+        }
+        final UiModeManager uiModeManager =
+                ContextCompat.getSystemService(context, UiModeManager.class);
+        if (uiModeManager != null
+                && uiModeManager.getCurrentModeType() == Configuration.UI_MODE_TYPE_CAR) {
+            return true;
+        }
+        final PackageManager pm = context.getPackageManager();
+        return pm != null && pm.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE);
+    }
+
     public static boolean isTablet(@NonNull final Context context) {
         final String tabletModeSetting = PreferenceManager.getDefaultSharedPreferences(context)
                 .getString(context.getString(R.string.tablet_mode_key), "");
@@ -258,9 +278,16 @@ public final class DeviceUtils {
             return false;
         }
 
-        // else automatically determine whether we are in a tablet or not
-        return (context.getResources().getConfiguration().screenLayout
+        if (isCar(context)) {
+            return true;
+        }
+
+        final Configuration config = context.getResources().getConfiguration();
+        final boolean isLargeOrXLarge = (config.screenLayout
                 & Configuration.SCREENLAYOUT_SIZE_MASK) >= Configuration.SCREENLAYOUT_SIZE_LARGE;
+        final boolean isSw600 = config.smallestScreenWidthDp >= 600;
+
+        return isLargeOrXLarge || isSw600;
     }
 
     public static boolean isConfirmKey(final int keyCode) {
