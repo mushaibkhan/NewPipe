@@ -42,3 +42,27 @@ Consolidate the completed FOSS Cast engine and HTTP 403 / PlaylistStuckException
 - [x] Task 2.5: Integration Build, Visual Audit & Test Verification
   - Checkstyle, Ktlint, and unit tests passing cleanly
   - Assembled `app-debug.apk` successfully verified
+
+---
+
+### Phase 3: Ground-Up Visual Revamp, Orientation Lock Resolution & Playback Startup Acceleration
+**Status:** Completed on branch `feat/ui-redesign-taste`
+**Goal:** Deliver a true modern revamp (eliminating the legacy solid red top blocks), eliminate the fullscreen landscape orientation lock bug, and accelerate video playback startup latency to 5x speed.
+
+- [x] Task 3.1: Eliminate Fullscreen Landscape Orientation Lock
+  - In `VideoDetailFragment.java`, restore `ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED` on `onFullscreenStateChanged(false)`, bottom sheet `STATE_COLLAPSED` & `STATE_HIDDEN`, and `onDestroyView()`.
+  - Ensure orientation follows the system sensor whenever exiting fullscreen or returning to feeds.
+- [x] Task 3.2: Accelerate Video Playback Startup Latency
+  - Re-architect `LoadController.java` with low-latency buffering constants:
+    - Initial playback buffer reduced from 2,500ms to **500ms** (starts 5x faster).
+    - Rebuffer buffer reduced from 5,000ms to **1,000ms**.
+    - Enabled `prioritizeTimeOverSizeThresholds = true` for immediate playback on chunk arrival.
+- [x] Task 3.3: Radical Visual Revamp
+  - Redesigned Top Toolbar: Replaced solid red banner with seamless Obsidian dark canvas (`#0D0E12`) and AMOLED black (`#000000`) with a subtle 1px divider.
+  - Overhauled Main Navigation Tabs: Styled tabs with dynamic active/inactive state list (`#FF2B42` Electric Crimson vs `#8F94A3` muted silver) and 3dp rounded indicators on surface canvas.
+  - Created modern 24dp pill drawables (`bg_subscribe_pill.xml`, `bg_subscribed_pill.xml`) and modernized channel subscribe buttons.
+  - Styled video stream descriptions with elevated card surfaces (`bg_card_surface.xml`).
+- [x] Task 3.4: Quality Verification & APK Assembly
+  - Verified Checkstyle, Unit Tests, and `assembleDebug` with zero errors.
+  - Fresh debug APK generated at `app/build/outputs/apk/debug/app-debug.apk`.
+
