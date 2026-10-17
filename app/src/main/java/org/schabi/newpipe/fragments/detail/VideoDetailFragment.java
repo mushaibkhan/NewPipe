@@ -434,6 +434,10 @@ public final class VideoDetailFragment
 
     @Override
     public void onDestroyView() {
+        if (activity != null && !DeviceUtils.isTablet(activity)
+                && !globalScreenOrientationLocked(activity)) {
+            activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+        }
         super.onDestroyView();
         binding = null;
     }
@@ -1925,6 +1929,10 @@ public final class VideoDetailFragment
             binding.overlayPlayPauseButton.requestFocus();
         } else {
             showSystemUi();
+            if (activity != null && !DeviceUtils.isTablet(activity)
+                    && !globalScreenOrientationLocked(activity)) {
+                activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+            }
         }
 
         if (binding.relatedItemsLayout != null) {
@@ -2374,6 +2382,11 @@ public final class VideoDetailFragment
                         manageSpaceAtTheBottom(true);
 
                         bottomSheetBehavior.setPeekHeight(0);
+                        if (activity != null && !DeviceUtils.isTablet(activity)
+                                && !globalScreenOrientationLocked(activity)) {
+                            activity.setRequestedOrientation(
+                                    ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+                        }
                         cleanUp();
                         break;
                     case BottomSheetBehavior.STATE_EXPANDED:
@@ -2401,6 +2414,12 @@ public final class VideoDetailFragment
                         manageSpaceAtTheBottom(false);
 
                         bottomSheetBehavior.setPeekHeight(peekHeight);
+
+                        if (activity != null && !DeviceUtils.isTablet(activity)
+                                && !globalScreenOrientationLocked(activity)) {
+                            activity.setRequestedOrientation(
+                                    ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+                        }
 
                         // Re-enable clicks
                         setOverlayElementsClickable(true);

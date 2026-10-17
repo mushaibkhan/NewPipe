@@ -10,7 +10,6 @@ import static com.google.android.material.tabs.TabLayout.INDICATOR_GRAVITY_TOP;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
-import android.graphics.Color;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.LayoutInflater;
@@ -240,16 +239,32 @@ public class MainFragment extends BaseFragment implements TabLayout.OnTabSelecte
         viewPager.setLayoutParams(pagerParams);
 
         // change the background and icon color of the tab layout:
-        // service-colored at the top, app-background-colored at the bottom
         tabLayout.setBackgroundColor(ThemeHelper.resolveColorFromAttr(requireContext(),
-                bottom ? android.R.attr.windowBackground : R.attr.colorPrimary));
+                R.attr.toolbar_background_color));
 
-        @ColorInt final int iconColor = bottom
-                ? ThemeHelper.resolveColorFromAttr(requireContext(), android.R.attr.colorAccent)
-                : Color.WHITE;
-        tabLayout.setTabRippleColor(ColorStateList.valueOf(iconColor).withAlpha(32));
-        tabLayout.setTabIconTint(ColorStateList.valueOf(iconColor));
-        tabLayout.setSelectedTabIndicatorColor(iconColor);
+        @ColorInt final int accentColor = ThemeHelper.resolveColorFromAttr(requireContext(),
+                android.R.attr.colorAccent);
+        @ColorInt final int actionColor = ThemeHelper.resolveColorFromAttr(requireContext(),
+                R.attr.actionColor);
+        @ColorInt final int unselectedColor = androidx.core.graphics.ColorUtils
+                .setAlphaComponent(actionColor, 150);
+
+        final ColorStateList tabColors = new ColorStateList(
+                new int[][]{
+                        new int[]{android.R.attr.state_selected},
+                        new int[]{android.R.attr.state_pressed},
+                        new int[]{}
+                },
+                new int[]{
+                        accentColor,
+                        accentColor,
+                        unselectedColor
+                }
+        );
+
+        tabLayout.setTabRippleColor(ColorStateList.valueOf(accentColor).withAlpha(24));
+        tabLayout.setTabIconTint(tabColors);
+        tabLayout.setSelectedTabIndicatorColor(accentColor);
     }
 
     @Override

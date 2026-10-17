@@ -11,6 +11,9 @@
         android:id="@+id/constraint_layout"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_margin="12dp"
+        android:background="@drawable/bg_card_surface"
+        android:padding="12dp"
         android:animateLayoutChanges="true">
 
         <org.schabi.newpipe.views.NewPipeTextView
