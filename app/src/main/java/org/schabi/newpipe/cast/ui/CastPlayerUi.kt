@@ -1,5 +1,7 @@
 package org.schabi.newpipe.cast.ui
 
+import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers
+import io.reactivex.rxjava3.disposables.Disposable
 import org.schabi.newpipe.cast.model.CastDeviceType
 import org.schabi.newpipe.cast.model.CastPlayerState
 import org.schabi.newpipe.cast.session.CastSession
@@ -8,6 +10,7 @@ import org.schabi.newpipe.cast.session.CastStateListener
 import org.schabi.newpipe.cast.util.CastUtils
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.player.Player
+import org.schabi.newpipe.player.playqueue.PlayQueueEvent
 import org.schabi.newpipe.player.ui.PlayerUi
 
 /**
@@ -33,10 +36,12 @@ class CastPlayerUi(player: Player) : PlayerUi(player) {
     private var isCastingActive = false
     private var lastCastPositionMs = 0L
     private var lastLoadedMediaKey: String? = null
+    private var queueDisposable: Disposable? = null
 
     private val castListener = object : CastStateListener {
         override fun onSessionStarted(session: CastSession) {
             isCastingActive = true
+            subscribePlayQueue()
             loadCurrentStreamToCast(session)
         }
 
@@ -91,11 +96,32 @@ class CastPlayerUi(player: Player) : PlayerUi(player) {
     private val isCasting: Boolean
         get() = isCastingActive || castManager.isConnected
 
+    private fun subscribePlayQueue() {
+        queueDisposable?.dispose()
+        val playQueue = player.playQueue ?: return
+        val receiver = playQueue.broadcastReceiver ?: return
+        queueDisposable = receiver
+            .observeOn(AndroidSchedulers.mainThread())
+            .subscribe({ event ->
+                if (event is PlayQueueEvent.SelectEvent || event is PlayQueueEvent.InitEvent) {
+                    if (isCasting) {
+                        isCastingActive = true
+                        val session = castManager.currentSession
+                        if (session != null) {
+                            loadCurrentStreamToCast(session)
+                        }
+                    }
+                }
+            }, { /* ignore errors */ })
+    }
+
     override fun initPlayer() {
         castManager.addListener(castListener)
+        subscribePlayQueue()
     }
 
     override fun initPlayback() {
+        subscribePlayQueue()
         if (isCasting) {
             isCastingActive = true
             val session = castManager.currentSession
@@ -116,6 +142,17 @@ class CastPlayerUi(player: Player) : PlayerUi(player) {
         }
     }
 
+    override fun onPlayQueueEdited() {
+        super.onPlayQueueEdited()
+        subscribePlayQueue()
+        if (isCasting) {
+            val session = castManager.currentSession
+            if (session != null) {
+                loadCurrentStreamToCast(session)
+            }
+        }
+    }
+
     override fun onPlaying() {
         super.onPlaying()
         if (isCasting && !player.exoPlayerIsNull() && player.exoPlayer.isPlaying) {
@@ -125,35 +162,53 @@ class CastPlayerUi(player: Player) : PlayerUi(player) {
     }
 
     override fun destroyPlayer() {
+        queueDisposable?.dispose()
+        queueDisposable = null
         castManager.removeListener(castListener)
     }
 
     override fun destroy() {
+        queueDisposable?.dispose()
+        queueDisposable = null
         castManager.removeListener(castListener)
     }
 
     private fun loadCurrentStreamToCast(session: CastSession) {
         isCastingActive = true
+        val queueItem = player.playQueue?.item
         val currentInfo = player.currentStreamInfo.orElse(null)
-        val currentItem = player.currentItem
-        val currentPos = if (!player.exoPlayerIsNull()) player.exoPlayer.currentPosition else 0L
+        val currentItem = queueItem ?: player.currentItem
 
-        val mediaKey = currentInfo?.let {
-            if (!it.url.isNullOrEmpty()) it.url else it.originalUrl
-        } ?: currentItem?.url
+        val mediaKey = queueItem?.url
+            ?: currentInfo?.let { if (!it.url.isNullOrEmpty()) it.url else it.originalUrl }
+            ?: currentItem?.url
+            ?: return
 
-        if (mediaKey != null && mediaKey == lastLoadedMediaKey &&
-            session.getPlayerState() != CastPlayerState.IDLE
-        ) {
+        val isNewMedia = mediaKey != lastLoadedMediaKey
+        if (!isNewMedia && session.getPlayerState() != CastPlayerState.IDLE) {
             return
         }
         lastLoadedMediaKey = mediaKey
 
-        if (currentInfo != null) {
+        val startPos = if (isNewMedia) {
+            val recovery = queueItem?.recoveryPosition ?: 0L
+            if (recovery > 0) recovery else 0L
+        } else {
+            if (!player.exoPlayerIsNull()) player.exoPlayer.currentPosition else 0L
+        }
+
+        val infoMatches = currentInfo != null && (
+            queueItem == null ||
+                queueItem.url == currentInfo.url ||
+                queueItem.url == currentInfo.originalUrl ||
+                CastUtils.extractYouTubeVideoId(queueItem.url) == CastUtils.extractYouTubeVideoId(currentInfo.url)
+            )
+
+        if (currentInfo != null && infoMatches) {
             val streamUrl = selectCastStreamUrl(currentInfo, session.device.type)
             val title = currentInfo.name
             val artist = currentInfo.uploaderName
-            val thumbnailUrl = currentInfo.thumbnails?.maxByOrNull { it.width * it.height }?.url
+            val thumbnailUrl = currentInfo.thumbnails.maxByOrNull { it.width * it.height }?.url
 
             player.pauseLocalPlayback()
             session.loadMedia(
@@ -161,16 +216,17 @@ class CastPlayerUi(player: Player) : PlayerUi(player) {
                 title = title,
                 artist = artist,
                 thumbnailUrl = thumbnailUrl,
-                startPositionMs = currentPos
+                startPositionMs = startPos
             )
         } else if (currentItem != null) {
             player.pauseLocalPlayback()
+            val thumbUrl = currentItem.thumbnails.maxByOrNull { it.width * it.height }?.url
             session.loadMedia(
                 streamUrl = currentItem.url,
                 title = currentItem.title,
                 artist = currentItem.uploader,
-                thumbnailUrl = currentItem.thumbnails?.maxByOrNull { it.width * it.height }?.url,
-                startPositionMs = currentPos
+                thumbnailUrl = thumbUrl,
+                startPositionMs = startPos
             )
         }
     }

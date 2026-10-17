@@ -110,16 +110,19 @@ class LoungeSession(
     ) {
         val videoId = CastUtils.extractYouTubeVideoId(streamUrl) ?: return
         val startSeconds = (startPositionMs / 1000.0).toString()
-        sendCommand(
-            mapOf(
-                "req0__sc" to "setPlaylist",
-                "req0_videoId" to videoId,
-                "req0_currentTime" to startSeconds,
-                "req0_currentIndex" to "-1",
-                "req0_audioOnly" to "false",
-                "req0_listId" to ""
+        Thread {
+            bind()
+            sendCommandInternal(
+                mapOf(
+                    "req0__sc" to "setPlaylist",
+                    "req0_videoId" to videoId,
+                    "req0_currentTime" to startSeconds,
+                    "req0_currentIndex" to "-1",
+                    "req0_audioOnly" to "false",
+                    "req0_listId" to ""
+                )
             )
-        )
+        }.start()
         currentPositionMs = startPositionMs
         playerState = CastPlayerState.PLAYING
         mainHandler.post {
@@ -157,8 +160,31 @@ class LoungeSession(
     override fun getDurationMs(): Long = durationMs
     override fun getPlayerState(): CastPlayerState = playerState
 
+    @Synchronized
     private fun bind(): Boolean {
-        val token = activeLoungeToken ?: return false
+        var token = activeLoungeToken
+        if (token.isNullOrEmpty() && !device.screenId.isNullOrEmpty()) {
+            token = fetchLoungeTokenForScreenId(device.screenId)
+            activeLoungeToken = token
+            if (token != null) {
+                onDeviceUpdated?.invoke(device.copy(loungeToken = token))
+            }
+        }
+        if (token.isNullOrEmpty()) return false
+
+        var success = doBind(token)
+        if (!success && !device.screenId.isNullOrEmpty()) {
+            val refreshed = fetchLoungeTokenForScreenId(device.screenId)
+            if (!refreshed.isNullOrEmpty() && refreshed != token) {
+                activeLoungeToken = refreshed
+                onDeviceUpdated?.invoke(device.copy(loungeToken = refreshed))
+                success = doBind(refreshed)
+            }
+        }
+        return success
+    }
+
+    private fun doBind(token: String): Boolean {
         return try {
             val bindUrl = "$LOUNGE_BIND_URL?RID=0&VER=8&CVER=1"
             val isManualPairing = device.dialAppUrl == null && !device.id.startsWith("lounge_bridge_")
@@ -203,43 +229,47 @@ class LoungeSession(
         }
     }
 
-    private fun sendCommand(params: Map<String, String>, retryOnFailure: Boolean = true) {
-        val token = activeLoungeToken ?: return
+    private fun sendCommand(params: Map<String, String>) {
         Thread {
-            try {
-                if ((sid.isNullOrEmpty() || gsessionId.isNullOrEmpty()) && !bind()) {
-                    return@Thread
-                }
-
-                val formBuilder = FormBody.Builder().add("count", "1")
-                params.forEach { (k, v) -> formBuilder.add(k, v) }
-
-                val currentRid = rid.getAndIncrement()
-                val url = "$LOUNGE_BIND_URL?SID=$sid&gsessionid=$gsessionId" +
-                    "&RID=$currentRid&VER=8&CVER=1&loungeIdToken=$token"
-                val request = Request.Builder()
-                    .url(url)
-                    .addHeader(HEADER_LOUNGE_TOKEN, token)
-                    .addHeader("Origin", ORIGIN_YOUTUBE)
-                    .post(formBuilder.build())
-                    .build()
-
-                val response = client.newCall(request).execute()
-                val code = response.code
-                response.close()
-
-                if ((code == 400 || code == 404) && retryOnFailure) {
-                    sid = null
-                    gsessionId = null
-                    rid.set(0)
-                    if (bind()) {
-                        sendCommand(params, retryOnFailure = false)
-                    }
-                }
-            } catch (ignored: Exception) {
-                // Ignore transient network errors when sending lounge command
-            }
+            sendCommandInternal(params)
         }.start()
+    }
+
+    private fun sendCommandInternal(params: Map<String, String>, retryOnFailure: Boolean = true) {
+        val token = activeLoungeToken ?: return
+        try {
+            if ((sid.isNullOrEmpty() || gsessionId.isNullOrEmpty()) && !bind()) {
+                return
+            }
+
+            val formBuilder = FormBody.Builder().add("count", "1")
+            params.forEach { (k, v) -> formBuilder.add(k, v) }
+
+            val currentRid = rid.getAndIncrement()
+            val url = "$LOUNGE_BIND_URL?SID=$sid&gsessionid=$gsessionId" +
+                "&RID=$currentRid&VER=8&CVER=1&loungeIdToken=$token"
+            val request = Request.Builder()
+                .url(url)
+                .addHeader(HEADER_LOUNGE_TOKEN, token)
+                .addHeader("Origin", ORIGIN_YOUTUBE)
+                .post(formBuilder.build())
+                .build()
+
+            val response = client.newCall(request).execute()
+            val code = response.code
+            response.close()
+
+            if ((code == 400 || code == 404 || code == 410) && retryOnFailure) {
+                sid = null
+                gsessionId = null
+                rid.set(0)
+                if (bind()) {
+                    sendCommandInternal(params, retryOnFailure = false)
+                }
+            }
+        } catch (ignored: Exception) {
+            // Ignore transient network errors when sending lounge command
+        }
     }
 
     private fun resolveLoungeTokenFromDial(): String? {

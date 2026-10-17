@@ -261,6 +261,15 @@ class CastChannelSession(
                     }
                     sendMessage(tid, NS_YOUTUBE_MDX, flingPayload)
 
+                    if (loungeBridgeSession == null) {
+                        val screenId = activeScreenId
+                        if (screenId != null) {
+                            initLoungeBridge(screenId)
+                        } else {
+                            sendMessage(tid, NS_YOUTUBE_MDX, JSONObject().apply { put("type", "getMdxSessionStatus") })
+                        }
+                    }
+
                     loungeBridgeSession?.loadMedia(
                         request.streamUrl,
                         request.title,
