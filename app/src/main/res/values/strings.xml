@@ -919,4 +919,16 @@
     <string name="cast_pairing_failed">Could not link TV code. Please check the code and try again.</string>
     <string name="cast_volume">Volume</string>
     <string name="error_livestream_ended">The live stream has ended or connection stalled</string>
+    <string name="cast_playback_mode_title">Cast playback mode</string>
+    <string name="cast_playback_mode_summary">Choose whether casting streams directly to the TV player or launches the official YouTube app on TV</string>
+    <string name="cast_playback_mode_direct">Direct Video Player (Recommended)</string>
+    <string name="cast_playback_mode_youtube_app">YouTube on TV App</string>
+    <string-array name="cast_playback_mode_entries">
+        <item>@string/cast_playback_mode_direct</item>
+        <item>@string/cast_playback_mode_youtube_app</item>
+    </string-array>
+    <string-array name="cast_playback_mode_values">
+        <item>direct</item>
+        <item>youtube_app</item>
+    </string-array>
 </resources>

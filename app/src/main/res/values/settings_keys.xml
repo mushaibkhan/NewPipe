@@ -1525,4 +1525,8 @@
         <item>@string/image_quality_medium_key</item>
         <item>@string/image_quality_high_key</item>
     </string-array>
+
+    <!-- Cast settings -->
+    <string name="cast_playback_mode_key">cast_playback_mode</string>
+    <string name="cast_playback_mode_default_value">direct</string>
 </resources>
