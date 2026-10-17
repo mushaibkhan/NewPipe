@@ -32,3 +32,8 @@ node_modules/
 !*.xcodeproj/project.xcworkspace/
 !*.xcworkspace/contents.xcworkspacedata
 **/xcshareddata/WorkspaceSettings.xcsettings
+
+# Planning and AI assets
+.planning/
+.agents/
+.ai/
