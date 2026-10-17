@@ -7,6 +7,7 @@ import org.schabi.newpipe.cast.model.CastPlayerState
 import org.schabi.newpipe.cast.session.CastSession
 import org.schabi.newpipe.cast.session.CastSessionManager
 import org.schabi.newpipe.cast.session.CastStateListener
+import org.schabi.newpipe.cast.util.CastPreferences
 import org.schabi.newpipe.cast.util.CastUtils
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.player.Player
@@ -235,10 +236,41 @@ class CastPlayerUi(player: Player) : PlayerUi(player) {
         streamInfo: StreamInfo,
         deviceType: CastDeviceType
     ): String {
-        // For YouTube videos, always provide the canonical YouTube URL.
-        // Both Google Cast (using the official YouTube receiver APP_ID_YOUTUBE "233637DE")
-        // and Smart TV YouTube apps (Lounge protocol) require the YouTube video ID / URL.
-        // Direct media receivers fail with CORS/403 when trying to load raw googlevideo.com URLs.
+        val mode = CastPreferences.getPlaybackMode(context)
+
+        // For Google Cast devices when Direct Player mode is selected:
+        // Use the embedded local proxy server with a dynamic DASH manifest (or progressive MP4)
+        if (deviceType == CastDeviceType.CHROMECAST && mode == CastPreferences.PlaybackMode.DIRECT_PLAYER) {
+            val proxyServer = castManager.proxyServer
+            proxyServer.start()
+
+            val videoOnlyStreams = streamInfo.videoOnlyStreams ?: emptyList()
+            val progressiveStreams = streamInfo.videoStreams ?: emptyList()
+
+            // Prefer up to 1080p MP4/AVC video stream
+            val bestVideo = videoOnlyStreams.filter { it.format?.suffix == "mp4" }
+                .sortedByDescending { it.height }
+                .firstOrNull { it.height <= 1080 }
+                ?: videoOnlyStreams.sortedByDescending { it.height }.firstOrNull()
+                ?: progressiveStreams.filter { it.format?.suffix == "mp4" }.maxByOrNull { it.height }
+                ?: progressiveStreams.firstOrNull()
+
+            val bestAudio = streamInfo.audioStreams?.filter { it.format?.suffix == "m4a" }
+                ?.maxByOrNull { it.averageBitrate }
+                ?: streamInfo.audioStreams?.maxByOrNull { it.averageBitrate }
+
+            if (bestVideo != null && !bestVideo.content.isNullOrEmpty()) {
+                return proxyServer.setMediaStreams(
+                    videoStreamUrl = bestVideo.content,
+                    audioStreamUrl = bestAudio?.content,
+                    durationSeconds = streamInfo.duration,
+                    width = bestVideo.width,
+                    height = bestVideo.height
+                )
+            }
+        }
+
+        // For YouTube videos when in YouTube App mode or on YouTube Lounge (Smart TV paired by code):
         val ytVideoId = CastUtils.extractYouTubeVideoId(streamInfo.originalUrl)
             ?: CastUtils.extractYouTubeVideoId(streamInfo.url)
         if (ytVideoId != null) {

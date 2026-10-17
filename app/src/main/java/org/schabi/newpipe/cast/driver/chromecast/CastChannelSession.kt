@@ -55,7 +55,8 @@ import org.schabi.newpipe.cast.util.CastUtils
  */
 class CastChannelSession(
     override val device: CastDevice,
-    private val listener: CastStateListener
+    private val listener: CastStateListener,
+    private val context: android.content.Context? = null
 ) : CastSession {
 
     private val isConnected = AtomicBoolean(false)
@@ -175,11 +176,48 @@ class CastChannelSession(
         sendMessage(RECEIVER_ID, NS_RECEIVER, launchPayload)
     }
 
+    private var wakeLock: android.os.PowerManager.WakeLock? = null
+    private var wifiLock: android.net.wifi.WifiManager.WifiLock? = null
+
+    private fun acquireLocks() {
+        if (context == null) return
+        try {
+            if (wakeLock == null) {
+                val powerManager = context.getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
+                wakeLock = powerManager?.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "NewPipe:CastWakeLock")?.apply {
+                    setReferenceCounted(false)
+                    acquire(12 * 60 * 60 * 1000L)
+                }
+            }
+            if (wifiLock == null) {
+                val wifiManager = context.applicationContext.getSystemService(android.content.Context.WIFI_SERVICE) as? android.net.wifi.WifiManager
+                @Suppress("DEPRECATION")
+                wifiLock = wifiManager?.createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF, "NewPipe:CastWifiLock")?.apply {
+                    setReferenceCounted(false)
+                    acquire()
+                }
+            }
+        } catch (ignored: Exception) {
+        }
+    }
+
+    private fun releaseLocks() {
+        try {
+            wakeLock?.let { if (it.isHeld) it.release() }
+            wifiLock?.let { if (it.isHeld) it.release() }
+        } catch (ignored: Exception) {
+        } finally {
+            wakeLock = null
+            wifiLock = null
+        }
+    }
+
     override fun disconnect() {
         if (!isConnected.getAndSet(false)) return
 
         Thread {
             try {
+                releaseLocks()
                 loungeBridgeSession?.disconnect()
                 loungeBridgeSession = null
                 activeScreenId = null
@@ -193,6 +231,7 @@ class CastChannelSession(
             } catch (ignored: Exception) {
                 // Ignore socket close errors during session shutdown
             } finally {
+                releaseLocks()
                 sslSocket = null
                 inputStream = null
                 outputStream = null
@@ -225,7 +264,9 @@ class CastChannelSession(
         lastMediaRequest = request
         val isDirectMediaStream = streamUrl.contains(".mp4") ||
             streamUrl.contains(".m3u8") ||
-            streamUrl.contains("googlevideo.com") ||
+            streamUrl.contains(".mpd") ||
+            streamUrl.contains("/manifest.mpd") ||
+            streamUrl.contains("/stream/") ||
             ytVideoId == null
 
         val targetAppId = if (isDirectMediaStream) {
@@ -246,6 +287,7 @@ class CastChannelSession(
 
     private fun sendMediaRequest(tid: String, request: MediaLoadRequest) {
         lastMediaRequest = request
+        acquireLocks()
         Thread {
             try {
                 if (request.youtubeVideoId != null && activeAppId == APP_ID_YOUTUBE) {
@@ -298,7 +340,15 @@ class CastChannelSession(
             put("contentId", request.streamUrl)
             put("streamType", "BUFFERED")
             val isHls = request.streamUrl.contains(".m3u8")
-            put("contentType", if (isHls) "application/x-mpegURL" else "video/mp4")
+            val isDash = request.streamUrl.contains(".mpd")
+            put(
+                "contentType",
+                when {
+                    isDash -> "application/dash+xml"
+                    isHls -> "application/x-mpegURL"
+                    else -> "video/mp4"
+                }
+            )
             val metadata = JSONObject().apply {
                 put("metadataType", 0)
                 put("title", request.title)

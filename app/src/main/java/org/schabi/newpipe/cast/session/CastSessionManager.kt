@@ -32,6 +32,8 @@ class CastSessionManager private constructor(context: Context) {
     private val loungeDriver = YouTubeLoungeDriver(context.applicationContext)
     private val drivers: List<CastDriver> = listOf(chromecastDriver, loungeDriver)
 
+    val proxyServer = org.schabi.newpipe.cast.proxy.CastMediaProxyServer()
+
     private val discoveredDevices = mutableMapOf<String, CastDevice>()
     private val listeners = CopyOnWriteArrayList<CastStateListener>()
     private val discoveryListeners = CopyOnWriteArrayList<(List<CastDevice>) -> Unit>()
@@ -122,6 +124,7 @@ class CastSessionManager private constructor(context: Context) {
             }
 
             override fun onSessionEnded(session: CastSession, error: Throwable?) {
+                proxyServer.stop()
                 if (currentSession == session) {
                     currentSession = null
                 }
@@ -151,6 +154,7 @@ class CastSessionManager private constructor(context: Context) {
     }
 
     fun disconnect() {
+        proxyServer.stop()
         currentSession?.disconnect()
         currentSession = null
     }

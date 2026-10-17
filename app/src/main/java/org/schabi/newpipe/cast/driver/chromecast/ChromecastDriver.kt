@@ -131,6 +131,6 @@ class ChromecastDriver(private val context: Context) : CastDriver {
     }
 
     override fun createSession(device: CastDevice, listener: CastStateListener): CastSession {
-        return CastChannelSession(device, listener)
+        return CastChannelSession(device, listener, context)
     }
 }
