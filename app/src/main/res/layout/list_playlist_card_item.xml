@@ -11,27 +11,30 @@
     android:clickable="true"
     android:focusable="true">
 
-    <ImageView
+    <com.google.android.material.imageview.ShapeableImageView
         android:id="@+id/itemThumbnailView"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        android:scaleType="fitStart"
+        android:layout_marginStart="@dimen/margin_small"
+        android:layout_marginEnd="@dimen/margin_small"
+        android:scaleType="centerCrop"
         android:src="@drawable/placeholder_thumbnail_playlist"
         app:layout_constraintDimensionRatio="16:9"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
+        app:shapeAppearanceOverlay="@style/RoundedThumbnail14"
         tools:ignore="RtlHardcoded" />
 
     <View
         android:id="@+id/videoCountOverlay"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        android:background="@color/playlist_stream_count_background_color"
+        android:background="#CC000000"
         app:layout_constraintBottom_toBottomOf="@id/itemThumbnailView"
         app:layout_constraintEnd_toEndOf="@id/itemThumbnailView"
         app:layout_constraintTop_toTopOf="@id/itemThumbnailView"
-        app:layout_constraintWidth_percent="0.35" />
+        app:layout_constraintWidth_percent="0.32" />
 
     <org.schabi.newpipe.views.NewPipeTextView
         android:id="@+id/itemStreamCountView"
@@ -39,6 +42,7 @@
         android:layout_height="wrap_content"
         android:textAppearance="?android:attr/textAppearanceSmall"
         android:textColor="@color/duration_text_color"
+        android:textSize="@dimen/video_item_search_duration_text_size"
         android:textStyle="bold"
         app:layout_constraintBottom_toTopOf="@id/playIcon"
         app:layout_constraintEnd_toEndOf="@id/videoCountOverlay"
@@ -66,11 +70,13 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="@dimen/margin_small"
-        android:layout_marginTop="@dimen/spacing_nano"
+        android:layout_marginTop="8dp"
         android:layout_marginEnd="@dimen/margin_small"
         android:ellipsize="end"
         android:maxLines="2"
-        android:textAppearance="?android:textAppearanceListItem"
+        android:fontFamily="sans-serif-medium"
+        android:textColor="?android:attr/textColorPrimary"
+        android:textSize="14sp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/itemThumbnailView"
@@ -81,8 +87,10 @@
         android:id="@+id/itemUploaderView"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
         android:lines="1"
-        android:textAppearance="?android:textAppearanceSmall"
+        android:textColor="?android:attr/textColorSecondary"
+        android:textSize="12sp"
         app:layout_constraintEnd_toEndOf="@id/itemTitleView"
         app:layout_constraintStart_toStartOf="@id/itemTitleView"
         app:layout_constraintTop_toBottomOf="@id/itemTitleView"

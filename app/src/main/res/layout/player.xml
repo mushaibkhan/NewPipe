@@ -538,11 +538,17 @@
                 <org.schabi.newpipe.views.NewPipeTextView
                     android:id="@+id/playbackCurrentTime"
                     android:layout_width="wrap_content"
-                    android:layout_height="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_player_pill_badge"
                     android:gravity="center"
-                    android:minHeight="30dp"
+                    android:paddingStart="8dp"
+                    android:paddingTop="3dp"
+                    android:paddingEnd="8dp"
+                    android:paddingBottom="3dp"
                     android:text="-:--:--"
                     android:textColor="@android:color/white"
+                    android:textSize="12sp"
+                    android:fontFamily="sans-serif-medium"
                     tools:ignore="HardcodedText"
                     tools:text="1:06:29" />
 
@@ -552,6 +558,8 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center"
+                    android:layout_marginStart="6dp"
+                    android:layout_marginEnd="6dp"
                     android:layout_marginTop="2dp"
                     android:layout_weight="1"
                     android:nextFocusDown="@id/screenRotationButton"
@@ -561,10 +569,17 @@
                 <org.schabi.newpipe.views.NewPipeTextView
                     android:id="@+id/playbackEndTime"
                     android:layout_width="wrap_content"
-                    android:layout_height="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_player_pill_badge"
                     android:gravity="center"
+                    android:paddingStart="8dp"
+                    android:paddingTop="3dp"
+                    android:paddingEnd="8dp"
+                    android:paddingBottom="3dp"
                     android:text="-:--:--"
                     android:textColor="@android:color/white"
+                    android:textSize="12sp"
+                    android:fontFamily="sans-serif-medium"
                     tools:ignore="HardcodedText"
                     tools:text="1:23:49" />
 
@@ -606,45 +621,43 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:gravity="center"
-            android:orientation="horizontal"
-            android:weightSum="5.5">
+            android:orientation="horizontal">
 
             <androidx.appcompat.widget.AppCompatImageButton
                 android:id="@+id/playPreviousButton"
-                android:layout_width="0dp"
-                android:layout_height="40dp"
-                android:layout_marginEnd="10dp"
-                android:layout_weight="1"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginEnd="20dp"
+                android:background="@drawable/bg_player_control_circle_small"
                 android:clickable="true"
                 android:contentDescription="@string/previous_stream"
                 android:focusable="true"
+                android:padding="12dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_previous"
                 app:tint="@color/white" />
 
-
             <androidx.appcompat.widget.AppCompatImageButton
                 android:id="@+id/playPauseButton"
-                android:layout_width="0dp"
-                android:layout_height="60dp"
-                android:layout_weight="1"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:layout_width="68dp"
+                android:layout_height="68dp"
+                android:background="@drawable/bg_player_control_circle"
                 android:contentDescription="@string/pause"
+                android:padding="16dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_pause"
                 app:tint="@color/white" />
 
             <androidx.appcompat.widget.AppCompatImageButton
                 android:id="@+id/playNextButton"
-                android:layout_width="0dp"
-                android:layout_height="40dp"
-                android:layout_marginStart="10dp"
-                android:layout_weight="1"
-                android:background="?attr/selectableItemBackgroundBorderless"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="20dp"
+                android:background="@drawable/bg_player_control_circle_small"
                 android:clickable="true"
                 android:contentDescription="@string/next_stream"
                 android:focusable="true"
+                android:padding="12dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_next"
                 app:tint="@color/white" />
