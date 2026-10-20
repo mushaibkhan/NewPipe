@@ -112,24 +112,58 @@ class CastMediaProxyServer(
 
     /**
      * Resolves the device's local IPv4 Wi-Fi address for TV access.
+     * If [targetHost] is provided, uses routing table probe to match the outbound interface.
      */
-    fun getLocalIpAddress(): String {
-        try {
-            val interfaces = NetworkInterface.getNetworkInterfaces()
-            while (interfaces.hasMoreElements()) {
-                val networkInterface = interfaces.nextElement()
-                if (networkInterface.isLoopback || !networkInterface.isUp) continue
+    fun getLocalIpAddress(targetHost: InetAddress? = null): String {
+        if (targetHost != null) {
+            try {
+                java.net.DatagramSocket().use { socket ->
+                    socket.connect(targetHost, 8009)
+                    val localAddr = socket.localAddress
+                    if (!localAddr.isLoopbackAddress && localAddr is Inet4Address) {
+                        val host = localAddr.hostAddress
+                        if (!host.isNullOrEmpty() && host != "0.0.0.0") {
+                            return host
+                        }
+                    }
+                }
+            } catch (ignored: Exception) {
+            }
+        }
 
-                val addresses = networkInterface.inetAddresses
-                while (addresses.hasMoreElements()) {
-                    val address = addresses.nextElement()
-                    if (address is Inet4Address && !address.isLoopbackAddress) {
-                        return address.hostAddress ?: "127.0.0.1"
+        try {
+            val interfaces = NetworkInterface.getNetworkInterfaces()?.toList() ?: emptyList()
+            // First pass: Prioritize Wi-Fi and Ethernet interfaces
+            val wifiInterfaces = interfaces.filter { iface ->
+                iface.isUp && !iface.isLoopback && (
+                    iface.name.startsWith("wlan") ||
+                        iface.name.startsWith("eth") || iface.name.startsWith("ap")
+                    )
+            }
+            for (iface in wifiInterfaces) {
+                for (addr in iface.inetAddresses.toList()) {
+                    if (!addr.isLoopbackAddress && addr is Inet4Address) {
+                        val host = addr.hostAddress
+                        if (!host.isNullOrEmpty() && host != "0.0.0.0") return host
                     }
                 }
             }
-        } catch (e: Exception) {
-            Log.w(TAG, "Error resolving local IP: ${e.message}")
+
+            // Second pass: Any non-cellular, non-loopback IPv4 interface
+            for (iface in interfaces) {
+                if (iface.isLoopback || !iface.isUp || iface.name.startsWith("rmnet") ||
+                    iface.name.startsWith("dummy") || iface.name.startsWith("tun")
+                ) {
+                    continue
+                }
+                for (addr in iface.inetAddresses.toList()) {
+                    if (!addr.isLoopbackAddress && addr is Inet4Address) {
+                        val host = addr.hostAddress
+                        if (!host.isNullOrEmpty()) return host
+                    }
+                }
+            }
+        } catch (ignored: Exception) {
         }
         return "127.0.0.1"
     }

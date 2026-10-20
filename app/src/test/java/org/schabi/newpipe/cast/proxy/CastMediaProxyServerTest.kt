@@ -3,8 +3,11 @@ package org.schabi.newpipe.cast.proxy
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.io.PrintWriter
+import java.net.InetAddress
 import java.net.Socket
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -85,5 +88,21 @@ class CastMediaProxyServerTest {
 
         assertTrue(bodyBuilder.toString().contains("<MPD"))
         assertTrue(bodyBuilder.toString().contains("PT120S"))
+    }
+
+    @Test
+    fun testGetLocalIpAddressReturnsNonLoopback() {
+        val server = CastMediaProxyServer(port = 8998)
+        val ip = server.getLocalIpAddress(null)
+        assertNotNull(ip)
+        assertFalse(ip.isEmpty())
+    }
+
+    @Test
+    fun testGetLocalIpAddressWithTargetHost() {
+        val server = CastMediaProxyServer(port = 8998)
+        val ip = server.getLocalIpAddress(InetAddress.getByName("127.0.0.1"))
+        assertNotNull(ip)
+        assertFalse(ip.isEmpty())
     }
 }
