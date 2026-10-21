@@ -294,8 +294,19 @@ class CastPlayerUi(player: Player) : PlayerUi(player) {
             return hlsUrl
         }
 
+        // Audio-only streams (e.g. SoundCloud): proxy through CastMediaProxyServer with CORS and client headers
         val audioStream = streamInfo.audioStreams?.firstOrNull()
         if (audioStream != null && !audioStream.content.isNullOrEmpty()) {
+            if (deviceType == CastDeviceType.CHROMECAST) {
+                val proxyServer = castManager.proxyServer
+                proxyServer.start()
+                val mime = audioStream.format?.mimeType ?: "audio/mpeg"
+                return proxyServer.setAudioStream(
+                    audioStreamUrl = audioStream.content,
+                    durationSeconds = streamInfo.duration,
+                    mimeType = mime
+                )
+            }
             return audioStream.content
         }
 

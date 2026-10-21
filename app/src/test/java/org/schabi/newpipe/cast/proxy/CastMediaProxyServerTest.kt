@@ -105,4 +105,11 @@ class CastMediaProxyServerTest {
         assertNotNull(ip)
         assertFalse(ip.isEmpty())
     }
+
+    @Test
+    fun testSetAudioStreamConfiguresAudioEndpoint() {
+        val server = CastMediaProxyServer(port = 8998)
+        val url = server.setAudioStream("https://cf-media.sndcdn.com/test.mp3", 180L, "audio/mpeg")
+        assertTrue(url.endsWith("/stream/audio"))
+    }
 }

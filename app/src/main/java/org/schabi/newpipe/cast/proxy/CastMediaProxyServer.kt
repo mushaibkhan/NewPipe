@@ -49,6 +49,9 @@ class CastMediaProxyServer(
     @Volatile
     private var videoHeight: Int = 1080
 
+    @Volatile
+    private var audioMimeType: String = "audio/mpeg"
+
     val boundPort: Int
         get() = serverSocket?.localPort ?: port
 
@@ -108,6 +111,23 @@ class CastMediaProxyServer(
         } else {
             "$base/stream/video"
         }
+    }
+
+    /**
+     * Configures standalone audio-only stream proxying and returns the target URL to load.
+     */
+    fun setAudioStream(
+        audioStreamUrl: String,
+        durationSeconds: Long,
+        mimeType: String = "audio/mpeg"
+    ): String {
+        this.videoUrl = null
+        this.audioUrl = audioStreamUrl
+        this.durationSec = durationSeconds
+        this.audioMimeType = mimeType
+
+        val base = getBaseUrl()
+        return "$base/stream/audio"
     }
 
     /**
@@ -187,6 +207,7 @@ class CastMediaProxyServer(
             serverSocket = null
             videoUrl = null
             audioUrl = null
+            audioMimeType = "audio/mpeg"
         }
     }
 
@@ -325,7 +346,8 @@ class CastMediaProxyServer(
             writer.print("Access-Control-Allow-Headers: *\r\n")
             writer.print("Accept-Ranges: bytes\r\n")
 
-            response.header("Content-Type")?.let { writer.print("Content-Type: $it\r\n") }
+            val declaredType = response.header("Content-Type") ?: if (targetUrl == audioUrl) audioMimeType else "video/mp4"
+            writer.print("Content-Type: $declaredType\r\n")
             response.header("Content-Length")?.let { writer.print("Content-Length: $it\r\n") }
             response.header("Content-Range")?.let { writer.print("Content-Range: $it\r\n") }
 
