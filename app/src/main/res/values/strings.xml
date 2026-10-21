@@ -918,6 +918,7 @@
     <string name="cast_link">Link</string>
     <string name="cast_pairing_failed">Could not link TV code. Please check the code and try again.</string>
     <string name="cast_volume">Volume</string>
+    <string name="cast_stream_error">Unable to stream to TV. Resuming on device.</string>
     <string name="error_livestream_ended">The live stream has ended or connection stalled</string>
     <string name="cast_playback_mode_title">Cast playback mode</string>
     <string name="cast_playback_mode_summary">Choose whether casting streams directly to the TV player or launches the official YouTube app on TV</string>

@@ -1,7 +1,11 @@
 package org.schabi.newpipe.cast.ui
 
+import android.os.Handler
+import android.os.Looper
+import android.widget.Toast
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers
 import io.reactivex.rxjava3.disposables.Disposable
+import org.schabi.newpipe.R
 import org.schabi.newpipe.cast.model.CastDeviceType
 import org.schabi.newpipe.cast.model.CastPlayerState
 import org.schabi.newpipe.cast.session.CastSession
@@ -34,10 +38,12 @@ import org.schabi.newpipe.player.ui.PlayerUi
 class CastPlayerUi(player: Player) : PlayerUi(player) {
 
     private val castManager = CastSessionManager.getInstance(context)
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var isCastingActive = false
     private var lastCastPositionMs = 0L
     private var lastLoadedMediaKey: String? = null
     private var queueDisposable: Disposable? = null
+    private var loadWatchdogRunnable: Runnable? = null
 
     private val castListener = object : CastStateListener {
         override fun onSessionStarted(session: CastSession) {
@@ -47,6 +53,7 @@ class CastPlayerUi(player: Player) : PlayerUi(player) {
         }
 
         override fun onSessionEnded(session: CastSession, error: Throwable?) {
+            cancelLoadWatchdog()
             if (isCastingActive) {
                 isCastingActive = false
                 lastLoadedMediaKey = null
@@ -59,6 +66,9 @@ class CastPlayerUi(player: Player) : PlayerUi(player) {
         }
 
         override fun onPlaybackStateChanged(state: CastPlayerState) {
+            if (state == CastPlayerState.PLAYING || state == CastPlayerState.BUFFERING) {
+                cancelLoadWatchdog()
+            }
             when (state) {
                 CastPlayerState.PLAYING -> player.UIs().call { it.onPlaying() }
 
@@ -163,15 +173,38 @@ class CastPlayerUi(player: Player) : PlayerUi(player) {
     }
 
     override fun destroyPlayer() {
+        cancelLoadWatchdog()
         queueDisposable?.dispose()
         queueDisposable = null
         castManager.removeListener(castListener)
     }
 
     override fun destroy() {
+        cancelLoadWatchdog()
         queueDisposable?.dispose()
         queueDisposable = null
         castManager.removeListener(castListener)
+    }
+
+    private fun startLoadWatchdog() {
+        cancelLoadWatchdog()
+        loadWatchdogRunnable = Runnable {
+            if (isCastingActive) {
+                Toast.makeText(
+                    context,
+                    R.string.cast_stream_error,
+                    Toast.LENGTH_SHORT
+                ).show()
+                // Fall back: unpause local playback and stop proxy
+                player.play()
+                castManager.proxyServer.stop()
+            }
+        }.also { mainHandler.postDelayed(it, 10000L) }
+    }
+
+    private fun cancelLoadWatchdog() {
+        loadWatchdogRunnable?.let { mainHandler.removeCallbacks(it) }
+        loadWatchdogRunnable = null
     }
 
     private fun loadCurrentStreamToCast(session: CastSession) {
@@ -212,6 +245,7 @@ class CastPlayerUi(player: Player) : PlayerUi(player) {
             val thumbnailUrl = currentInfo.thumbnails.maxByOrNull { it.width * it.height }?.url
 
             player.pauseLocalPlayback()
+            startLoadWatchdog()
             session.loadMedia(
                 streamUrl = streamUrl,
                 title = title,
@@ -222,6 +256,7 @@ class CastPlayerUi(player: Player) : PlayerUi(player) {
         } else if (currentItem != null) {
             player.pauseLocalPlayback()
             val thumbUrl = currentItem.thumbnails.maxByOrNull { it.width * it.height }?.url
+            startLoadWatchdog()
             session.loadMedia(
                 streamUrl = currentItem.url,
                 title = currentItem.title,
