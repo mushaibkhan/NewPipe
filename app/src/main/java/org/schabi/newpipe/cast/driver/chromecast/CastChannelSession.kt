@@ -69,6 +69,8 @@ class CastChannelSession(
     private var transportId: String? = null
     private var activeScreenId: String? = null
     private var loungeBridgeSession: LoungeSession? = null
+
+    @Volatile
     private var mediaSessionId: Long = 0L
 
     @Volatile
@@ -227,6 +229,7 @@ class CastChannelSession(
                 activeScreenId = null
                 lastMediaRequest = null
                 pendingSeekPositionMs = null
+                mediaSessionId = 0L
 
                 transportId?.let { tid ->
                     sendMessage(tid, NS_CONNECTION, JSONObject().put("type", "CLOSE"))
@@ -291,6 +294,7 @@ class CastChannelSession(
     }
 
     private fun sendMediaRequest(tid: String, request: MediaLoadRequest) {
+        mediaSessionId = 0L
         lastMediaRequest = request
         acquireLocks()
         Thread {

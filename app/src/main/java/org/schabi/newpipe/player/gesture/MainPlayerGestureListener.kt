@@ -11,6 +11,7 @@ import androidx.core.view.isVisible
 import kotlin.math.abs
 import org.schabi.newpipe.MainActivity
 import org.schabi.newpipe.R
+import org.schabi.newpipe.cast.session.CastSessionManager
 import org.schabi.newpipe.ktx.AnimationType
 import org.schabi.newpipe.ktx.animate
 import org.schabi.newpipe.player.Player
@@ -70,8 +71,37 @@ class MainPlayerGestureListener(
 
     private fun onScrollVolume(distanceY: Float) {
         val bar: ProgressBar = binding.volumeProgressBar
-        val audioReactor: AudioReactor = player.audioReactor
+        val castManager = CastSessionManager.getInstance(player.context)
+        val castSession = castManager.currentSession
 
+        if (castManager.isConnected && castSession != null) {
+            val delta = distanceY / (bar.max.toFloat() * 1.5f)
+            val currentVol = bar.progress.toFloat() / bar.max.toFloat()
+            val newVol = (currentVol + delta).coerceIn(0f, 1f)
+            bar.progress = (newVol * bar.max).toInt()
+
+            castSession.setVolume(newVol)
+
+            binding.volumeImageView.setImageDrawable(
+                AppCompatResources.getDrawable(
+                    player.context,
+                    when {
+                        newVol <= 0f -> R.drawable.ic_volume_off
+                        newVol < 0.25f -> R.drawable.ic_volume_mute
+                        newVol < 0.75f -> R.drawable.ic_volume_down
+                        else -> R.drawable.ic_volume_up
+                    }
+                )
+            )
+
+            if (!binding.volumeRelativeLayout.isVisible) {
+                binding.volumeRelativeLayout.animate(true, 200, AnimationType.SCALE_AND_ALPHA)
+            }
+            binding.brightnessRelativeLayout.isVisible = false
+            return
+        }
+
+        val audioReactor: AudioReactor = player.audioReactor
         // If we just started sliding, change the progress bar to match the system volume
         if (!binding.volumeRelativeLayout.isVisible) {
             val volumePercent: Float = audioReactor.volume / audioReactor.maxVolume.toFloat()
