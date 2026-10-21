@@ -70,6 +70,10 @@ class CastChannelSession(
     private var activeScreenId: String? = null
     private var loungeBridgeSession: LoungeSession? = null
     private var mediaSessionId: Long = 0L
+
+    @Volatile
+    private var pendingSeekPositionMs: Long? = null
+
     private var currentPositionMs: Long = 0L
     private var durationMs: Long = 0L
     private var playerState = CastPlayerState.IDLE
@@ -222,6 +226,7 @@ class CastChannelSession(
                 loungeBridgeSession = null
                 activeScreenId = null
                 lastMediaRequest = null
+                pendingSeekPositionMs = null
 
                 transportId?.let { tid ->
                     sendMessage(tid, NS_CONNECTION, JSONObject().put("type", "CLOSE"))
@@ -336,23 +341,30 @@ class CastChannelSession(
     }
 
     private fun sendDefaultMediaLoad(tid: String, request: MediaLoadRequest) {
+        val isHls = request.streamUrl.contains(".m3u8")
+        val isDash = request.streamUrl.contains(".mpd")
+        val isAudioStream = request.streamUrl.contains("/stream/audio") ||
+            request.streamUrl.endsWith(".mp3") || request.streamUrl.endsWith(".m4a") ||
+            request.streamUrl.endsWith(".aac") || request.streamUrl.endsWith(".ogg")
+        val isM4a = request.streamUrl.contains(".m4a") || request.streamUrl.contains(".aac")
+
+        val resolvedContentType = when {
+            isDash -> "application/dash+xml"
+            isHls -> "application/x-mpegURL"
+            isAudioStream -> if (isM4a) "audio/mp4" else "audio/mpeg"
+            else -> "video/mp4"
+        }
+
         val mediaJson = JSONObject().apply {
             put("contentId", request.streamUrl)
             put("streamType", "BUFFERED")
-            val isHls = request.streamUrl.contains(".m3u8")
-            val isDash = request.streamUrl.contains(".mpd")
-            put(
-                "contentType",
-                when {
-                    isDash -> "application/dash+xml"
-                    isHls -> "application/x-mpegURL"
-                    else -> "video/mp4"
-                }
-            )
+            put("contentType", resolvedContentType)
             val metadata = JSONObject().apply {
-                put("metadataType", 0)
+                put("metadataType", if (isAudioStream) 3 else 0) // 3 = Music Track
                 put("title", request.title)
-                request.artist?.let { put("subtitle", it) }
+                request.artist?.let {
+                    put(if (isAudioStream) "artist" else "subtitle", it)
+                }
                 request.thumbnailUrl?.let {
                     put("images", JSONArray().put(JSONObject().put("url", it)))
                 }
@@ -387,6 +399,13 @@ class CastChannelSession(
     override fun seekTo(positionMs: Long) {
         loungeBridgeSession?.seekTo(positionMs)
         val tid = transportId ?: return
+        currentPositionMs = positionMs
+
+        if (mediaSessionId <= 0) {
+            pendingSeekPositionMs = positionMs
+            return
+        }
+
         Thread {
             try {
                 if (activeAppId == APP_ID_YOUTUBE) {
@@ -414,10 +433,7 @@ class CastChannelSession(
                     }
                     sendMessage(tid, NS_MEDIA, payload)
                 }
-                currentPositionMs = positionMs
-                mainHandler.post { listener.onProgressUpdated(currentPositionMs, durationMs) }
-            } catch (e: Exception) {
-                e.printStackTrace()
+            } catch (ignored: Exception) {
             }
         }.start()
     }
@@ -618,7 +634,14 @@ class CastChannelSession(
         if (statusArray.length() == 0) return
 
         val mediaStatus = statusArray.optJSONObject(0) ?: return
+        val previousSessionId = mediaSessionId
         mediaSessionId = mediaStatus.optLong("mediaSessionId", mediaSessionId)
+        if (previousSessionId == 0L && mediaSessionId > 0L) {
+            pendingSeekPositionMs?.let { seekPos ->
+                pendingSeekPositionMs = null
+                seekTo(seekPos)
+            }
+        }
         val currentTimeSec = mediaStatus.optDouble("currentTime", 0.0)
         currentPositionMs = (currentTimeSec * 1000).toLong()
 
