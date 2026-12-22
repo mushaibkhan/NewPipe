@@ -7,9 +7,16 @@ import android.widget.Toast;
 
 import androidx.preference.Preference;
 import androidx.preference.PreferenceManager;
+import androidx.work.WorkInfo;
+import androidx.work.WorkManager;
 
 import org.schabi.newpipe.NewVersionWorker;
 import org.schabi.newpipe.R;
+import org.schabi.newpipe.update.AppReleaseInfo;
+import org.schabi.newpipe.update.GitHubReleaseParser;
+import org.schabi.newpipe.update.UpdateDialogActivity;
+
+import java.util.UUID;
 
 public class UpdateSettingsFragment extends BasePreferenceFragment {
     private final Preference.OnPreferenceChangeListener updatePreferenceChange = (p, nVal) -> {
@@ -25,8 +32,27 @@ public class UpdateSettingsFragment extends BasePreferenceFragment {
     };
 
     private final Preference.OnPreferenceClickListener manualUpdateClick = preference -> {
-        Toast.makeText(getContext(), R.string.checking_updates_toast, Toast.LENGTH_SHORT).show();
-        NewVersionWorker.enqueueNewVersionCheckingWork(requireContext(), true);
+        final Context context = requireContext();
+        Toast.makeText(context, R.string.checking_updates_toast, Toast.LENGTH_SHORT).show();
+        final UUID workId = NewVersionWorker.enqueueNewVersionCheckingWorkWithId(context, true);
+        WorkManager.getInstance(context).getWorkInfoByIdLiveData(workId)
+                .observe(getViewLifecycleOwner(), workInfo -> {
+                    if (workInfo == null || workInfo.getState() != WorkInfo.State.SUCCEEDED) {
+                        return;
+                    }
+                    final boolean available = workInfo.getOutputData()
+                            .getBoolean(NewVersionWorker.OUT_UPDATE_AVAILABLE, false);
+                    final String json = workInfo.getOutputData()
+                            .getString(NewVersionWorker.OUT_RELEASE_JSON);
+                    if (!available || json == null) {
+                        return;
+                    }
+                    final AppReleaseInfo release = GitHubReleaseParser.INSTANCE
+                            .parseLatestRelease(json);
+                    if (release != null && isAdded()) {
+                        startActivity(UpdateDialogActivity.createIntent(requireContext(), release));
+                    }
+                });
         return true;
     };
 

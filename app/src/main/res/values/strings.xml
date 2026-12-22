@@ -933,4 +933,15 @@
         <item>youtube_app</item>
     </string-array>
     <string name="notifications_disabled_playback_hint">Enable notifications in app settings to show playback controls in the status bar.</string>
+    <string name="app_update_version_summary">%1$s → %2$s%3$s</string>
+    <string name="app_update_incompatible_build_warning">This is a debug or continuous build and cannot be upgraded in place by a release APK.</string>
+    <string name="app_update_no_release_notes">No release notes provided.</string>
+    <string name="app_update_later">Later</string>
+    <string name="app_update_download_and_install">Download &amp; install</string>
+    <string name="app_update_open_release_page">Open release page</string>
+    <string name="app_update_downloading">Downloading update…</string>
+    <string name="app_update_download_progress">%1$d%% (%2$s / %3$s)</string>
+    <string name="app_update_install_now">Install</string>
+    <string name="app_update_download_failed">Download failed: %s</string>
+    <string name="app_update_install_permission_hint">Allow installing unknown apps for NewPipe to continue updating.</string>
 </resources>
