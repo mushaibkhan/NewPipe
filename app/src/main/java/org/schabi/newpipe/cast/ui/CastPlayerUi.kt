@@ -15,6 +15,7 @@ import org.schabi.newpipe.cast.util.CastPreferences
 import org.schabi.newpipe.cast.util.CastUtils
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.player.Player
+import org.schabi.newpipe.player.mediasession.MediaSessionPlayerUi
 import org.schabi.newpipe.player.playqueue.PlayQueueEvent
 import org.schabi.newpipe.player.ui.PlayerUi
 
@@ -54,6 +55,7 @@ class CastPlayerUi(player: Player) : PlayerUi(player) {
 
         override fun onSessionEnded(session: CastSession, error: Throwable?) {
             cancelLoadWatchdog()
+            clearCastMediaSessionState()
             if (isCastingActive) {
                 isCastingActive = false
                 lastLoadedMediaKey = null
@@ -68,6 +70,12 @@ class CastPlayerUi(player: Player) : PlayerUi(player) {
         override fun onPlaybackStateChanged(state: CastPlayerState) {
             if (state == CastPlayerState.PLAYING || state == CastPlayerState.BUFFERING) {
                 cancelLoadWatchdog()
+            }
+            if (isCastingActive) {
+                val mappedState = CastMediaSessionMapper.toPlaybackStateCompat(state)
+                player.UIs().get(MediaSessionPlayerUi::class.java).ifPresent {
+                    it.updateCastPlaybackState(mappedState, lastCastPositionMs)
+                }
             }
             when (state) {
                 CastPlayerState.PLAYING -> player.UIs().call { it.onPlaying() }
@@ -92,6 +100,11 @@ class CastPlayerUi(player: Player) : PlayerUi(player) {
                 0
             }
             player.UIs().call { it.onUpdateProgress(positionMs.toInt(), dur, 100) }
+            if (isCastingActive) {
+                player.UIs().get(MediaSessionPlayerUi::class.java).ifPresent {
+                    it.updateCastProgress(positionMs)
+                }
+            }
         }
 
         override fun onMediaCompleted() {
@@ -174,6 +187,7 @@ class CastPlayerUi(player: Player) : PlayerUi(player) {
 
     override fun destroyPlayer() {
         cancelLoadWatchdog()
+        clearCastMediaSessionState()
         queueDisposable?.dispose()
         queueDisposable = null
         castManager.removeListener(castListener)
@@ -181,9 +195,16 @@ class CastPlayerUi(player: Player) : PlayerUi(player) {
 
     override fun destroy() {
         cancelLoadWatchdog()
+        clearCastMediaSessionState()
         queueDisposable?.dispose()
         queueDisposable = null
         castManager.removeListener(castListener)
+    }
+
+    private fun clearCastMediaSessionState() {
+        player.UIs().get(MediaSessionPlayerUi::class.java).ifPresent {
+            it.clearCastPlaybackState()
+        }
     }
 
     private fun startLoadWatchdog() {
@@ -196,6 +217,7 @@ class CastPlayerUi(player: Player) : PlayerUi(player) {
                     Toast.LENGTH_SHORT
                 ).show()
                 isCastingActive = false
+                clearCastMediaSessionState()
                 castManager.disconnect()
                 player.play()
             }

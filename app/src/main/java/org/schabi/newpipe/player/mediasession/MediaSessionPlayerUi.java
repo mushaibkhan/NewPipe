@@ -9,6 +9,7 @@ import android.graphics.Bitmap;
 import android.os.Build;
 import android.support.v4.media.MediaMetadataCompat;
 import android.support.v4.media.session.MediaSessionCompat;
+import android.support.v4.media.session.PlaybackStateCompat;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -20,6 +21,7 @@ import com.google.android.exoplayer2.Player.RepeatMode;
 import com.google.android.exoplayer2.ext.mediasession.MediaSessionConnector;
 
 import org.schabi.newpipe.R;
+import org.schabi.newpipe.cast.ui.CastMediaSessionMapper;
 import org.schabi.newpipe.extractor.stream.StreamInfo;
 import org.schabi.newpipe.player.Player;
 import org.schabi.newpipe.player.notification.NotificationActionData;
@@ -48,6 +50,8 @@ public class MediaSessionPlayerUi extends PlayerUi
 
     // used to check whether any notification action changed, before sending costly updates
     private List<NotificationActionData> prevNotificationActions = List.of();
+    private boolean castOverrideActive = false;
+    private int lastCastPlaybackState = PlaybackStateCompat.STATE_NONE;
 
 
     public MediaSessionPlayerUi(@NonNull final Player player,
@@ -145,7 +149,42 @@ public class MediaSessionPlayerUi extends PlayerUi
             public void pause() {
                 player.pause();
             }
+
+            @Override
+            public void seekTo(final long positionMs) {
+                player.seekTo(positionMs);
+            }
         };
+    }
+
+    public void updateCastPlaybackState(final int playbackState, final long positionMs) {
+        castOverrideActive = true;
+        lastCastPlaybackState = playbackState;
+        if (!mediaSession.isActive()) {
+            mediaSession.setActive(true);
+        }
+        final float speed = playbackState == PlaybackStateCompat.STATE_PLAYING ? 1.0f : 0.0f;
+        final PlaybackStateCompat state = new PlaybackStateCompat.Builder()
+                .setActions(CastMediaSessionMapper.CAST_PLAYBACK_ACTIONS)
+                .setState(playbackState, CastMediaSessionMapper.clampPosition(positionMs), speed)
+                .build();
+        mediaSession.setPlaybackState(state);
+    }
+
+    public void updateCastProgress(final long positionMs) {
+        if (!castOverrideActive) {
+            return;
+        }
+        updateCastPlaybackState(lastCastPlaybackState, positionMs);
+    }
+
+    public void clearCastPlaybackState() {
+        if (!castOverrideActive) {
+            return;
+        }
+        castOverrideActive = false;
+        lastCastPlaybackState = PlaybackStateCompat.STATE_NONE;
+        sessionConnector.invalidateMediaSessionPlaybackState();
     }
 
     private MediaMetadataCompat buildMediaMetadata() {
