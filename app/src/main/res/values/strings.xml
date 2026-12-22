@@ -932,4 +932,5 @@
         <item>direct</item>
         <item>youtube_app</item>
     </string-array>
+    <string name="notifications_disabled_playback_hint">Enable notifications in app settings to show playback controls in the status bar.</string>
 </resources>

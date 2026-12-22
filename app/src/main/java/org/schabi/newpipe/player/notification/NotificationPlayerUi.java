@@ -5,18 +5,23 @@ import static org.schabi.newpipe.player.notification.NotificationConstants.ACTIO
 
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.os.Build;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.app.NotificationManagerCompat;
 
 import com.google.android.exoplayer2.Player.RepeatMode;
 
+import org.schabi.newpipe.R;
 import org.schabi.newpipe.extractor.stream.StreamInfo;
 import org.schabi.newpipe.player.Player;
 import org.schabi.newpipe.player.helper.PlayerHelper;
 import org.schabi.newpipe.player.ui.PlayerUi;
 
 public final class NotificationPlayerUi extends PlayerUi {
+    private static boolean disabledNotificationHintShown = false;
     private final NotificationUtil notificationUtil;
 
     public NotificationPlayerUi(@NonNull final Player player) {
@@ -46,6 +51,22 @@ public final class NotificationPlayerUi extends PlayerUi {
     public void onPlaying() {
         super.onPlaying();
         notificationUtil.createNotificationIfNeededAndUpdate(false);
+        maybeShowDisabledNotificationHint();
+    }
+
+    private void maybeShowDisabledNotificationHint() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            return;
+        }
+        final boolean enabled = NotificationManagerCompat.from(context).areNotificationsEnabled();
+        if (NotificationHintLimiter.shouldShowHint(enabled, disabledNotificationHintShown)) {
+            disabledNotificationHintShown = true;
+            Toast.makeText(
+                    context,
+                    R.string.notifications_disabled_playback_hint,
+                    Toast.LENGTH_LONG
+            ).show();
+        }
     }
 
     @Override

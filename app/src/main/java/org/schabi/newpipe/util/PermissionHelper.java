@@ -179,4 +179,32 @@ public final class PermissionHelper {
             return false;
         }
     }
+
+    /**
+     * Open the app's notification settings screen, falling back to app details if unavailable.
+     *
+     * @param context the Android context
+     */
+    public static void openAppNotificationSettings(final Context context) {
+        final Intent intent = new Intent();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            intent.setAction(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+            intent.putExtra(Settings.EXTRA_APP_PACKAGE, context.getPackageName());
+        } else {
+            intent.setAction(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            intent.setData(Uri.fromParts("package", context.getPackageName(), null));
+        }
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            context.startActivity(intent);
+        } catch (final ActivityNotFoundException ignored) {
+            final Intent fallback = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            fallback.setData(Uri.fromParts("package", context.getPackageName(), null));
+            fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try {
+                context.startActivity(fallback);
+            } catch (final ActivityNotFoundException ignoredFallback) {
+            }
+        }
+    }
 }
