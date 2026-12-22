@@ -1574,7 +1574,7 @@ public final class Player implements PlaybackListener, Listener {
         if (isPlaylistStuckException(error)) {
             // Live HLS stream playlist didn't update within the stuck duration window
             isCatchableException = true;
-            if (playlistStuckRecoveryCount < 2) {
+            if (shouldRetryPlaylistStuck(playlistStuckRecoveryCount)) {
                 playlistStuckRecoveryCount++;
                 Log.w(TAG, "PlaylistStuckException detected, re-syncing to live edge (attempt "
                         + playlistStuckRecoveryCount + ")");
@@ -1584,8 +1584,8 @@ public final class Player implements PlaybackListener, Listener {
             } else {
                 Log.w(TAG, "PlaylistStuckException persists after retries, "
                         + "live stream ended or offline");
-                simpleExoPlayer.stop();
                 Toast.makeText(context, R.string.error_livestream_ended, Toast.LENGTH_SHORT).show();
+                onPlaybackShutdown();
             }
         } else if (error.errorCode == ERROR_CODE_IO_BAD_HTTP_STATUS
                 && isHttpForbiddenOrExpired(error)) {
@@ -1660,6 +1660,12 @@ public final class Player implements PlaybackListener, Listener {
         if (fragmentListener != null) {
             fragmentListener.onPlayerError(error, isCatchableException);
         }
+    }
+
+    /* package-private */ static final int MAX_PLAYLIST_STUCK_RETRIES = 2;
+
+    /* package-private */ static boolean shouldRetryPlaylistStuck(final int retryCount) {
+        return retryCount < MAX_PLAYLIST_STUCK_RETRIES;
     }
 
     /* package-private */ static boolean isPlaylistStuckException(

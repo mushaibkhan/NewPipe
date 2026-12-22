@@ -97,4 +97,12 @@ public class PlayerErrorRecoveryTest {
         assertTrue(loaded.isInvalidated());
         assertTrue(loaded.shouldBeReplacedWith(playQueueItem, true));
     }
+
+    @Test
+    public void testShouldRetryPlaylistStuck() {
+        assertTrue(Player.shouldRetryPlaylistStuck(0));
+        assertTrue(Player.shouldRetryPlaylistStuck(1));
+        assertFalse(Player.shouldRetryPlaylistStuck(2));
+        assertFalse(Player.shouldRetryPlaylistStuck(3));
+    }
 }
