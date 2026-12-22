@@ -35,6 +35,9 @@ class CastMediaProxyServer(
     private val executor = Executors.newCachedThreadPool()
 
     @Volatile
+    var targetHost: InetAddress? = null
+
+    @Volatile
     private var videoUrl: String? = null
 
     @Volatile
@@ -189,7 +192,7 @@ class CastMediaProxyServer(
     }
 
     fun getBaseUrl(): String {
-        val ip = getLocalIpAddress()
+        val ip = getLocalIpAddress(targetHost)
         return "http://$ip:$boundPort"
     }
 
@@ -208,6 +211,7 @@ class CastMediaProxyServer(
             videoUrl = null
             audioUrl = null
             audioMimeType = "audio/mpeg"
+            targetHost = null
         }
     }
 

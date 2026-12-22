@@ -195,9 +195,9 @@ class CastPlayerUi(player: Player) : PlayerUi(player) {
                     R.string.cast_stream_error,
                     Toast.LENGTH_SHORT
                 ).show()
-                // Fall back: unpause local playback and stop proxy
+                isCastingActive = false
+                castManager.disconnect()
                 player.play()
-                castManager.proxyServer.stop()
             }
         }.also { mainHandler.postDelayed(it, 10000L) }
     }
@@ -239,7 +239,7 @@ class CastPlayerUi(player: Player) : PlayerUi(player) {
             )
 
         if (currentInfo != null && infoMatches) {
-            val streamUrl = selectCastStreamUrl(currentInfo, session.device.type)
+            val streamUrl = selectCastStreamUrl(currentInfo, session)
             val title = currentInfo.name
             val artist = currentInfo.uploaderName
             val thumbnailUrl = currentInfo.thumbnails.maxByOrNull { it.width * it.height }?.url
@@ -269,14 +269,16 @@ class CastPlayerUi(player: Player) : PlayerUi(player) {
 
     private fun selectCastStreamUrl(
         streamInfo: StreamInfo,
-        deviceType: CastDeviceType
+        session: CastSession
     ): String {
+        val deviceType = session.device.type
         val mode = CastPreferences.getPlaybackMode(context)
 
         // For Google Cast devices when Direct Player mode is selected:
         // Use the embedded local proxy server with a dynamic DASH manifest (or progressive MP4)
         if (deviceType == CastDeviceType.CHROMECAST && mode == CastPreferences.PlaybackMode.DIRECT_PLAYER) {
             val proxyServer = castManager.proxyServer
+            proxyServer.targetHost = session.device.hostAddress
             proxyServer.start()
 
             val videoOnlyStreams = streamInfo.videoOnlyStreams ?: emptyList()
@@ -334,6 +336,7 @@ class CastPlayerUi(player: Player) : PlayerUi(player) {
         if (audioStream != null && !audioStream.content.isNullOrEmpty()) {
             if (deviceType == CastDeviceType.CHROMECAST) {
                 val proxyServer = castManager.proxyServer
+                proxyServer.targetHost = session.device.hostAddress
                 proxyServer.start()
                 val mime = audioStream.format?.mimeType ?: "audio/mpeg"
                 return proxyServer.setAudioStream(

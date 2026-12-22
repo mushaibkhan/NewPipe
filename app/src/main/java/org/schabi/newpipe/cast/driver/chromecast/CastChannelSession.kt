@@ -405,7 +405,7 @@ class CastChannelSession(
         val tid = transportId ?: return
         currentPositionMs = positionMs
 
-        if (mediaSessionId <= 0) {
+        if (activeAppId != APP_ID_YOUTUBE && mediaSessionId <= 0) {
             pendingSeekPositionMs = positionMs
             return
         }
