@@ -1,0 +1,130 @@
+name: "Build and publish signed fork release APK"
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: "Optional versionCode override (defaults to NEWPIPE_VERSION_CODE in ProjectConfig.kt)"
+        required: false
+        type: string
+      version_name_suffix:
+        description: "Optional versionName suffix (e.g. -fork.1)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: "Verify signing secrets are configured"
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          missing=""
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              missing="$missing $name"
+            fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing required signing secrets:$missing. Configure them under Repository Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'gradle'
+
+      - name: "Resolve release version metadata"
+        id: version
+        env:
+          INPUT_CODE: ${{ inputs.version_code }}
+          INPUT_SUFFIX: ${{ inputs.version_name_suffix }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          BASE_CODE="$(grep -E 'const val NEWPIPE_VERSION_CODE' buildSrc/src/main/kotlin/ProjectConfig.kt | sed -E 's/[^0-9]*([0-9]+).*/\1/')"
+          BASE_NAME="$(grep -E 'const val NEWPIPE_VERSION_NAME' buildSrc/src/main/kotlin/ProjectConfig.kt | sed -E 's/.*"([^"]+)".*/\1/')"
+          VERSION_CODE="${INPUT_CODE:-$BASE_CODE}"
+          SUFFIX="$INPUT_SUFFIX"
+          if [ -z "$SUFFIX" ] && echo "$REF_NAME" | grep -qE -- '-fork\.[0-9]+$'; then
+            TAG_SUFFIX="-$(echo "$REF_NAME" | sed -E 's/.*-(fork\.[0-9]+)$/\1/')"
+            if ! echo "$BASE_NAME" | grep -qF "$TAG_SUFFIX"; then
+              SUFFIX="$TAG_SUFFIX"
+            fi
+          fi
+          FULL_NAME="${BASE_NAME}${SUFFIX}"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "version_suffix=$SUFFIX" >> "$GITHUB_OUTPUT"
+          echo "version_name=$FULL_NAME" >> "$GITHUB_OUTPUT"
+          echo "tag_name=${REF_NAME:-v$FULL_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: "Build release APK"
+        env:
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          VERSION_SUFFIX: ${{ steps.version.outputs.version_suffix }}
+        run: |
+          ARGS="-DversionCodeOverride=$VERSION_CODE"
+          if [ -n "$VERSION_SUFFIX" ]; then
+            ARGS="$ARGS -DversionNameSuffix=$VERSION_SUFFIX"
+          fi
+          ./gradlew :app:assembleRelease $ARGS --stacktrace
+
+      - name: "Sign and verify APK"
+        id: sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+        run: |
+          KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_PATH"
+          BUILD_TOOLS="$(ls -d "$ANDROID_SDK_ROOT/build-tools"/* | sort -V | tail -n 1)"
+          RAW_APK="$(find app/build/outputs/apk/release -name '*.apk' | head -n 1)"
+          OUT_APK="app/build/outputs/apk/release/NewPipe-fork-${VERSION_NAME}.apk"
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks "$KEYSTORE_PATH" \
+            --ks-pass "pass:$KEYSTORE_PASSWORD" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --key-pass "pass:$KEY_PASSWORD" \
+            --out "$OUT_APK" \
+            "$RAW_APK"
+          "$BUILD_TOOLS/apksigner" verify --print-certs "$OUT_APK" | tee "$RUNNER_TEMP/cert.txt"
+          CERT_SHA256="$(grep 'Signer #1 certificate SHA-256 digest:' "$RUNNER_TEMP/cert.txt" | awk '{print $NF}')"
+          sha256sum "$OUT_APK" > "${OUT_APK}.sha256"
+          echo "apk_path=$OUT_APK" >> "$GITHUB_OUTPUT"
+          echo "sha_path=${OUT_APK}.sha256" >> "$GITHUB_OUTPUT"
+          echo "Release cert SHA-256 (for ReleaseVersionUtil.FORK_RELEASE_CERT_SHA256): \`$CERT_SHA256\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: "Publish GitHub Release"
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag_name }}
+          name: NewPipe Fork ${{ steps.version.outputs.version_name }}
+          body: |
+            Fork release build of NewPipe.
+
+            version_code: ${{ steps.version.outputs.version_code }}
+          prerelease: false
+          generate_release_notes: true
+          files: |
+            ${{ steps.sign.outputs.apk_path }}
+            ${{ steps.sign.outputs.sha_path }}
+
+      - name: "Clean up temporary keystore"
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks" "$RUNNER_TEMP/cert.txt"
