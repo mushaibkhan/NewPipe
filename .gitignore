@@ -37,3 +37,5 @@ node_modules/
 .planning/
 .agents/
 .ai/
+graphify-out/
+.graphify/
