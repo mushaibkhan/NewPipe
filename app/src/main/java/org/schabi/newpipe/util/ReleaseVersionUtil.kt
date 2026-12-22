@@ -14,9 +14,9 @@ import org.schabi.newpipe.error.UserAction
 object ReleaseVersionUtil {
     private const val RELEASE_PACKAGE_ID = "org.schabi.newpipe"
 
-    // Optional SHA-256 hex fingerprint of your personal release keystore certificate.
-    // Leave blank until your keystore is created; once set, auto-checks also verify the signature.
-    private const val FORK_RELEASE_CERT_SHA256 = ""
+    // SHA-256 hex fingerprint of our personal release keystore certificate.
+    private const val FORK_RELEASE_CERT_SHA256 =
+        "b611f7ea4f538568a95a3c88b04970ebf2b5f211966d74df3d2803899697bc91"
 
     fun isUpdatableBuild(
         isDebug: Boolean,
