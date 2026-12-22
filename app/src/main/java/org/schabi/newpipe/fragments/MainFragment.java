@@ -134,6 +134,10 @@ public class MainFragment extends BaseFragment implements TabLayout.OnTabSelecte
     public void onDestroy() {
         super.onDestroy();
         tabsManager.unsetSavedTabsListener();
+        if (binding != null) {
+            binding.pager.setAdapter(null);
+            binding = null;
+        }
     }
 
     @Override
