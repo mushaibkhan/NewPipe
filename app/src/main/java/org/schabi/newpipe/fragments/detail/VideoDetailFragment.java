@@ -434,9 +434,8 @@ public final class VideoDetailFragment
 
     @Override
     public void onDestroyView() {
-        if (activity != null && !DeviceUtils.isTablet(activity)
-                && !globalScreenOrientationLocked(activity)) {
-            activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+        if (activity != null && !DeviceUtils.isTablet(activity)) {
+            PlayerHelper.restoreLockedOrientation(activity);
         }
         super.onDestroyView();
         binding = null;
@@ -1483,7 +1482,7 @@ public final class VideoDetailFragment
         // Note for tablet: trying to avoid orientation changes since it's not easy
         // to physically rotate the tablet every time
         if (activity != null && !DeviceUtils.isTablet(activity)) {
-            activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+            PlayerHelper.restoreLockedOrientation(activity);
         }
     }
 
@@ -1929,9 +1928,8 @@ public final class VideoDetailFragment
             binding.overlayPlayPauseButton.requestFocus();
         } else {
             showSystemUi();
-            if (activity != null && !DeviceUtils.isTablet(activity)
-                    && !globalScreenOrientationLocked(activity)) {
-                activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+            if (activity != null && !DeviceUtils.isTablet(activity)) {
+                PlayerHelper.restoreLockedOrientation(activity);
             }
         }
 
@@ -2382,11 +2380,7 @@ public final class VideoDetailFragment
                         manageSpaceAtTheBottom(true);
 
                         bottomSheetBehavior.setPeekHeight(0);
-                        if (activity != null && !DeviceUtils.isTablet(activity)
-                                && !globalScreenOrientationLocked(activity)) {
-                            activity.setRequestedOrientation(
-                                    ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
-                        }
+                        restoreDefaultOrientation();
                         cleanUp();
                         break;
                     case BottomSheetBehavior.STATE_EXPANDED:
@@ -2415,10 +2409,8 @@ public final class VideoDetailFragment
 
                         bottomSheetBehavior.setPeekHeight(peekHeight);
 
-                        if (activity != null && !DeviceUtils.isTablet(activity)
-                                && !globalScreenOrientationLocked(activity)) {
-                            activity.setRequestedOrientation(
-                                    ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+                        if (activity != null && !DeviceUtils.isTablet(activity)) {
+                            PlayerHelper.restoreLockedOrientation(activity);
                         }
 
                         // Re-enable clicks
