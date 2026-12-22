@@ -2,6 +2,7 @@ package org.schabi.newpipe.update
 
 import com.grack.nanojson.JsonParser
 import com.grack.nanojson.JsonParserException
+import com.grack.nanojson.JsonWriter
 
 object GitHubReleaseParser {
     private val VERSION_CODE_REGEX = Regex("(?im)^\\s*version_code\\s*:\\s*(\\d+)\\s*$")
@@ -80,5 +81,49 @@ object GitHubReleaseParser {
             apkSizeBytes = apkSizeBytes,
             sha256Url = sha256Url
         )
+    }
+
+    fun toCompactDataJson(release: AppReleaseInfo): String {
+        val notes = if (release.releaseNotes.length > 2000) {
+            release.releaseNotes.take(2000) + "…"
+        } else {
+            release.releaseNotes
+        }
+        val body = if (release.versionCode != null &&
+            VERSION_CODE_REGEX.find(notes) == null
+        ) {
+            if (notes.isBlank()) {
+                "version_code: ${release.versionCode}"
+            } else {
+                "$notes\n\nversion_code: ${release.versionCode}"
+            }
+        } else {
+            notes
+        }
+
+        val writer = JsonWriter.string()
+            .`object`()
+            .value("tag_name", release.tagName)
+            .value("body", body)
+            .value("html_url", release.htmlUrl)
+            .array("assets")
+
+        if (!release.apkUrl.isNullOrBlank()) {
+            writer.`object`()
+                .value("name", release.apkFileName ?: "update.apk")
+                .value("size", release.apkSizeBytes)
+                .value("browser_download_url", release.apkUrl)
+                .end()
+        }
+        if (!release.sha256Url.isNullOrBlank()) {
+            val shaName = (release.apkFileName ?: "update.apk") + ".sha256"
+            writer.`object`()
+                .value("name", shaName)
+                .value("size", 0L)
+                .value("browser_download_url", release.sha256Url)
+                .end()
+        }
+
+        return writer.end().end().done()
     }
 }

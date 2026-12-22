@@ -179,6 +179,7 @@
 
         <activity
             android:name=".update.UpdateDialogActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
             android:exported="false"
             android:theme="@style/Theme.AppCompat.DayNight.Dialog.Alert" />
 

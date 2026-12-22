@@ -99,6 +99,8 @@ public class MediaSessionPlayerUi extends PlayerUi
         sessionConnector.setPlayer(null);
         sessionConnector.setQueueNavigator(null);
         mediaSession.setActive(false);
+        castOverrideActive = false;
+        lastCastPlaybackState = PlaybackStateCompat.STATE_NONE;
         prevNotificationActions = List.of();
     }
 
@@ -158,7 +160,10 @@ public class MediaSessionPlayerUi extends PlayerUi
     }
 
     public void updateCastPlaybackState(final int playbackState, final long positionMs) {
-        castOverrideActive = true;
+        if (!castOverrideActive) {
+            castOverrideActive = true;
+            sessionConnector.setPlayer(null);
+        }
         lastCastPlaybackState = playbackState;
         if (!mediaSession.isActive()) {
             mediaSession.setActive(true);
@@ -184,6 +189,9 @@ public class MediaSessionPlayerUi extends PlayerUi
         }
         castOverrideActive = false;
         lastCastPlaybackState = PlaybackStateCompat.STATE_NONE;
+        if (!player.exoPlayerIsNull()) {
+            sessionConnector.setPlayer(getForwardingPlayer());
+        }
         sessionConnector.invalidateMediaSessionPlaybackState();
     }
 

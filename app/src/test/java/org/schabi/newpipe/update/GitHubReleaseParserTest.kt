@@ -3,6 +3,7 @@ package org.schabi.newpipe.update
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GitHubReleaseParserTest {
@@ -69,5 +70,30 @@ class GitHubReleaseParserTest {
     fun testMalformedJsonReturnsNull() {
         assertNull(GitHubReleaseParser.parseLatestRelease("{not json"))
         assertNull(GitHubReleaseParser.parseLatestRelease(""))
+    }
+
+    @Test
+    fun testCompactDataJsonStaysUnderWorkManagerLimit() {
+        val hugeBody = "line\n".repeat(12000) + "version_code: 1020\n"
+        val release = AppReleaseInfo(
+            tagName = "v0.29.4-fork.2",
+            versionName = "0.29.4-fork.2",
+            versionCode = 1020,
+            releaseNotes = hugeBody,
+            htmlUrl = "https://github.com/mushaibkhan/NewPipe/releases/tag/v0.29.4-fork.2",
+            apkUrl = "https://example.com/NewPipe-fork-0.29.4-fork.2.apk",
+            apkFileName = "NewPipe-fork-0.29.4-fork.2.apk",
+            apkSizeBytes = 25000000L,
+            sha256Url = "https://example.com/NewPipe-fork-0.29.4-fork.2.apk.sha256"
+        )
+
+        val compactJson = GitHubReleaseParser.toCompactDataJson(release)
+        assertTrue(compactJson.toByteArray(Charsets.UTF_8).size < 8192)
+        val roundTripped = GitHubReleaseParser.parseLatestRelease(compactJson)
+        assertNotNull(roundTripped)
+        assertEquals("v0.29.4-fork.2", roundTripped!!.tagName)
+        assertEquals(1020, roundTripped.versionCode)
+        assertEquals(release.apkUrl, roundTripped.apkUrl)
+        assertEquals(release.sha256Url, roundTripped.sha256Url)
     }
 }

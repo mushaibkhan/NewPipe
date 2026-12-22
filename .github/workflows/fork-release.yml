@@ -54,33 +54,48 @@ jobs:
           INPUT_CODE: ${{ inputs.version_code }}
           INPUT_SUFFIX: ${{ inputs.version_name_suffix }}
           REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
         run: |
+          if [ -n "$INPUT_CODE" ] && ! echo "$INPUT_CODE" | grep -qE '^[0-9]+$'; then
+            echo "::error::version_code must be digits only"
+            exit 1
+          fi
+          if [ -n "$INPUT_SUFFIX" ] && ! echo "$INPUT_SUFFIX" | grep -qE '^[A-Za-z0-9._-]+$'; then
+            echo "::error::version_name_suffix contains invalid characters"
+            exit 1
+          fi
+
           BASE_CODE="$(grep -E 'const val NEWPIPE_VERSION_CODE' buildSrc/src/main/kotlin/ProjectConfig.kt | sed -E 's/[^0-9]*([0-9]+).*/\1/')"
           BASE_NAME="$(grep -E 'const val NEWPIPE_VERSION_NAME' buildSrc/src/main/kotlin/ProjectConfig.kt | sed -E 's/.*"([^"]+)".*/\1/')"
           VERSION_CODE="${INPUT_CODE:-$BASE_CODE}"
           SUFFIX="$INPUT_SUFFIX"
-          if [ -z "$SUFFIX" ] && echo "$REF_NAME" | grep -qE -- '-fork\.[0-9]+$'; then
+          if [ -z "$SUFFIX" ] && [ "$REF_TYPE" = "tag" ] && echo "$REF_NAME" | grep -qE -- '-fork\.[0-9]+$'; then
             TAG_SUFFIX="-$(echo "$REF_NAME" | sed -E 's/.*-(fork\.[0-9]+)$/\1/')"
             if ! echo "$BASE_NAME" | grep -qF "$TAG_SUFFIX"; then
               SUFFIX="$TAG_SUFFIX"
             fi
           fi
           FULL_NAME="${BASE_NAME}${SUFFIX}"
+          if [ "$REF_TYPE" = "tag" ]; then
+            TAG_NAME="$REF_NAME"
+          else
+            TAG_NAME="v${FULL_NAME}"
+          fi
           echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
           echo "version_suffix=$SUFFIX" >> "$GITHUB_OUTPUT"
           echo "version_name=$FULL_NAME" >> "$GITHUB_OUTPUT"
-          echo "tag_name=${REF_NAME:-v$FULL_NAME}" >> "$GITHUB_OUTPUT"
+          echo "tag_name=$TAG_NAME" >> "$GITHUB_OUTPUT"
 
       - name: "Build release APK"
         env:
           VERSION_CODE: ${{ steps.version.outputs.version_code }}
           VERSION_SUFFIX: ${{ steps.version.outputs.version_suffix }}
         run: |
-          ARGS="-DversionCodeOverride=$VERSION_CODE"
+          ARGS=("-DversionCodeOverride=$VERSION_CODE")
           if [ -n "$VERSION_SUFFIX" ]; then
-            ARGS="$ARGS -DversionNameSuffix=$VERSION_SUFFIX"
+            ARGS+=("-DversionNameSuffix=$VERSION_SUFFIX")
           fi
-          ./gradlew :app:assembleRelease $ARGS --stacktrace
+          ./gradlew :app:assembleRelease "${ARGS[@]}" --stacktrace
 
       - name: "Sign and verify APK"
         id: sign
@@ -91,21 +106,32 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           VERSION_NAME: ${{ steps.version.outputs.version_name }}
         run: |
+          umask 077
           KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_PATH"
-          BUILD_TOOLS="$(ls -d "$ANDROID_SDK_ROOT/build-tools"/* | sort -V | tail -n 1)"
-          RAW_APK="$(find app/build/outputs/apk/release -name '*.apk' | head -n 1)"
+          chmod 600 "$KEYSTORE_PATH"
+          SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          BUILD_TOOLS="$(ls -d "$SDK_ROOT/build-tools"/* | sort -V | tail -n 1)"
+          RAW_APK="$(find app/build/outputs/apk/release -maxdepth 1 -name '*-unsigned.apk' | head -n 1)"
+          if [ -z "$RAW_APK" ]; then
+            APK_COUNT="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' | wc -l)"
+            if [ "$APK_COUNT" -ne 1 ]; then
+              echo "::error::Expected 1 release APK, found $APK_COUNT"
+              exit 1
+            fi
+            RAW_APK="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' | head -n 1)"
+          fi
           OUT_APK="app/build/outputs/apk/release/NewPipe-fork-${VERSION_NAME}.apk"
           "$BUILD_TOOLS/apksigner" sign \
             --ks "$KEYSTORE_PATH" \
-            --ks-pass "pass:$KEYSTORE_PASSWORD" \
+            --ks-pass env:KEYSTORE_PASSWORD \
             --ks-key-alias "$KEY_ALIAS" \
-            --key-pass "pass:$KEY_PASSWORD" \
+            --key-pass env:KEY_PASSWORD \
             --out "$OUT_APK" \
             "$RAW_APK"
           "$BUILD_TOOLS/apksigner" verify --print-certs "$OUT_APK" | tee "$RUNNER_TEMP/cert.txt"
           CERT_SHA256="$(grep 'Signer #1 certificate SHA-256 digest:' "$RUNNER_TEMP/cert.txt" | awk '{print $NF}')"
-          sha256sum "$OUT_APK" > "${OUT_APK}.sha256"
+          (cd "$(dirname "$OUT_APK")" && sha256sum "$(basename "$OUT_APK")" > "$(basename "$OUT_APK").sha256")
           echo "apk_path=$OUT_APK" >> "$GITHUB_OUTPUT"
           echo "sha_path=${OUT_APK}.sha256" >> "$GITHUB_OUTPUT"
           echo "Release cert SHA-256 (for ReleaseVersionUtil.FORK_RELEASE_CERT_SHA256): \`$CERT_SHA256\`" >> "$GITHUB_STEP_SUMMARY"

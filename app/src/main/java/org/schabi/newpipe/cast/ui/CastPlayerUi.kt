@@ -57,11 +57,13 @@ class CastPlayerUi(player: Player) : PlayerUi(player) {
             cancelLoadWatchdog()
             clearCastMediaSessionState()
             if (isCastingActive) {
+                val resumePos = lastCastPositionMs
                 isCastingActive = false
                 lastLoadedMediaKey = null
+                lastCastPositionMs = 0L
                 // Resume local playback from last cast position
-                if (lastCastPositionMs > 0) {
-                    player.seekTo(lastCastPositionMs)
+                if (resumePos > 0) {
+                    player.seekTo(resumePos)
                 }
                 player.play()
             }
@@ -72,9 +74,13 @@ class CastPlayerUi(player: Player) : PlayerUi(player) {
                 cancelLoadWatchdog()
             }
             if (isCastingActive) {
-                val mappedState = CastMediaSessionMapper.toPlaybackStateCompat(state)
-                player.UIs().get(MediaSessionPlayerUi::class.java).ifPresent {
-                    it.updateCastPlaybackState(mappedState, lastCastPositionMs)
+                if (state == CastPlayerState.IDLE) {
+                    clearCastMediaSessionState()
+                } else {
+                    val mappedState = CastMediaSessionMapper.toPlaybackStateCompat(state)
+                    player.UIs().get(MediaSessionPlayerUi::class.java).ifPresent {
+                        it.updateCastPlaybackState(mappedState, lastCastPositionMs)
+                    }
                 }
             }
             when (state) {
@@ -217,6 +223,8 @@ class CastPlayerUi(player: Player) : PlayerUi(player) {
                     Toast.LENGTH_SHORT
                 ).show()
                 isCastingActive = false
+                lastLoadedMediaKey = null
+                lastCastPositionMs = 0L
                 clearCastMediaSessionState()
                 castManager.disconnect()
                 player.play()
@@ -247,6 +255,7 @@ class CastPlayerUi(player: Player) : PlayerUi(player) {
         lastLoadedMediaKey = mediaKey
 
         val startPos = if (isNewMedia) {
+            lastCastPositionMs = 0L
             val recovery = queueItem?.recoveryPosition ?: 0L
             if (recovery > 0) recovery else 0L
         } else {

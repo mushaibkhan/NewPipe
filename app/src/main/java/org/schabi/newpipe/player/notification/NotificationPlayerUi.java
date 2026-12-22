@@ -15,6 +15,7 @@ import androidx.core.app.NotificationManagerCompat;
 import com.google.android.exoplayer2.Player.RepeatMode;
 
 import org.schabi.newpipe.R;
+import org.schabi.newpipe.cast.session.CastSessionManager;
 import org.schabi.newpipe.extractor.stream.StreamInfo;
 import org.schabi.newpipe.player.Player;
 import org.schabi.newpipe.player.helper.PlayerHelper;
@@ -56,6 +57,9 @@ public final class NotificationPlayerUi extends PlayerUi {
 
     private void maybeShowDisabledNotificationHint() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            return;
+        }
+        if (CastSessionManager.getInstance(context).isConnected()) {
             return;
         }
         final boolean enabled = NotificationManagerCompat.from(context).areNotificationsEnabled();

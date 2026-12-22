@@ -42,6 +42,19 @@ class UpdateDialogActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        if (savedInstanceState != null) {
+            awaitingUnknownSourcesPermission = savedInstanceState.getBoolean(
+                STATE_AWAITING_UNKNOWN_SOURCES,
+                false
+            )
+            savedInstanceState.getString(STATE_DOWNLOADED_APK_PATH)?.let { path ->
+                val file = File(path)
+                if (file.exists()) {
+                    downloadedApk = file
+                }
+            }
+        }
+
         val incoming = IntentCompat.getSerializableExtra(
             intent,
             EXTRA_RELEASE_INFO,
@@ -117,6 +130,14 @@ class UpdateDialogActivity : AppCompatActivity() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_AWAITING_UNKNOWN_SOURCES, awaitingUnknownSourcesPermission)
+        downloadedApk?.absolutePath?.let { path ->
+            outState.putString(STATE_DOWNLOADED_APK_PATH, path)
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         if (awaitingUnknownSourcesPermission) {
@@ -148,10 +169,24 @@ class UpdateDialogActivity : AppCompatActivity() {
 
         val updatesDir = File(cacheDir, UPDATES_SUBDIR)
         executor.execute {
+            var lastPostedPct = -1
+            var lastPostedMs = 0L
             val result = downloader.download(release, updatesDir) { bytesRead, totalBytes ->
+                val now = android.os.SystemClock.elapsedRealtime()
+                val pct = if (totalBytes > 0L) {
+                    ((bytesRead * 100L) / totalBytes).toInt().coerceIn(0, 100)
+                } else {
+                    -1
+                }
+                val isDone = totalBytes > 0L && bytesRead >= totalBytes
+                if (!isDone && pct == lastPostedPct && now - lastPostedMs < 200L) {
+                    return@download
+                }
+                lastPostedPct = pct
+                lastPostedMs = now
+
                 runOnUiThread {
                     if (totalBytes > 0L) {
-                        val pct = ((bytesRead * 100L) / totalBytes).toInt().coerceIn(0, 100)
                         progressBar.isIndeterminate = false
                         progressBar.progress = pct
                         progressText.text = getString(
@@ -255,6 +290,8 @@ class UpdateDialogActivity : AppCompatActivity() {
 
     companion object {
         private const val EXTRA_RELEASE_INFO = "extra_release_info"
+        private const val STATE_AWAITING_UNKNOWN_SOURCES = "state_awaiting_unknown_sources"
+        private const val STATE_DOWNLOADED_APK_PATH = "state_downloaded_apk_path"
         private const val UPDATES_SUBDIR = "updates"
         private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
 

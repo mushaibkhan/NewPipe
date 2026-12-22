@@ -139,7 +139,7 @@ class NewVersionWorker(
         showUpdateNotification(release)
         return workDataOf(
             OUT_UPDATE_AVAILABLE to true,
-            OUT_RELEASE_JSON to body
+            OUT_RELEASE_JSON to GitHubReleaseParser.toCompactDataJson(release)
         )
     }
 
