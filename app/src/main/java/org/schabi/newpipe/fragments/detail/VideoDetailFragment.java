@@ -1378,10 +1378,19 @@ public final class VideoDetailFragment
     }
 
     private void setHeightThumbnail(final int newHeight, final DisplayMetrics metrics) {
+        final boolean fullscreen = isFullscreen();
+        binding.detailMainContent.getLayoutParams().height = fullscreen
+                ? ViewGroup.LayoutParams.MATCH_PARENT
+                : ViewGroup.LayoutParams.WRAP_CONTENT;
         binding.detailThumbnailImageView.setLayoutParams(
                 new FrameLayout.LayoutParams(
                         RelativeLayout.LayoutParams.MATCH_PARENT, newHeight));
         binding.detailThumbnailImageView.setMinimumHeight(newHeight);
+        binding.playerPlaceholder.getLayoutParams().height = fullscreen
+                ? newHeight
+                : FrameLayout.LayoutParams.MATCH_PARENT;
+        binding.playerPlaceholder.requestLayout();
+        binding.appBarLayout.requestLayout();
         if (isPlayerAvailable()) {
             final int maxHeight = (int) (metrics.heightPixels * MAX_PLAYER_HEIGHT);
             player.UIs().get(VideoPlayerUi.class).ifPresent(ui ->
