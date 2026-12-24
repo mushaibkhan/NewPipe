@@ -1933,6 +1933,7 @@ public final class VideoDetailFragment
             }
         }
 
+        binding.detailContentRootLayout.setVisibility(fullscreen ? View.GONE : View.VISIBLE);
         if (binding.relatedItemsLayout != null) {
             if (showRelatedItems) {
                 binding.relatedItemsLayout.setVisibility(fullscreen ? View.GONE : View.VISIBLE);
@@ -1940,7 +1941,12 @@ public final class VideoDetailFragment
                 binding.relatedItemsLayout.setVisibility(View.GONE);
             }
         }
-        scrollToTop();
+        if (fullscreen) {
+            binding.appBarLayout.setExpanded(true, false);
+            updateTabLayoutVisibility();
+        } else {
+            scrollToTop();
+        }
 
         tryAddVideoPlayerView();
     }

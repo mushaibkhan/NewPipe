@@ -18,6 +18,7 @@ import static org.schabi.newpipe.player.notification.NotificationConstants.ACTIO
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.res.Resources;
 import android.database.ContentObserver;
 import android.graphics.Bitmap;
@@ -934,6 +935,9 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
     @Override
     public void onVideoSizeChanged(@NonNull final VideoSize videoSize) {
         super.onVideoSizeChanged(videoSize);
+        if (videoSize.width == 0 || videoSize.height == 0) {
+            return;
+        }
         isVerticalVideo = videoSize.width < videoSize.height;
 
         if (globalScreenOrientationLocked(context)
@@ -976,7 +980,16 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
         binding.playerCloseButton.setVisibility(isFullscreen ? View.GONE : View.VISIBLE);
         setupScreenRotationButton();
 
-        if (!isFullscreen) {
+        if (isFullscreen) {
+            if (isVerticalVideo && !isLandscape()) {
+                getParentActivity().ifPresent(activity -> {
+                    if (!DeviceUtils.isTablet(activity)) {
+                        activity.setRequestedOrientation(
+                                ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+                    }
+                });
+            }
+        } else {
             getParentActivity().ifPresent(activity -> {
                 if (!DeviceUtils.isTablet(activity)) {
                     PlayerHelper.restoreLockedOrientation(activity);
