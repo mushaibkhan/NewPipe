@@ -5,8 +5,6 @@ import static org.schabi.newpipe.MainActivity.DEBUG;
 import static org.schabi.newpipe.QueueItemMenuUtil.openPopupMenu;
 import static org.schabi.newpipe.extractor.ServiceList.YouTube;
 import static org.schabi.newpipe.ktx.ViewUtils.animate;
-import static org.schabi.newpipe.player.Player.STATE_COMPLETED;
-import static org.schabi.newpipe.player.Player.STATE_PAUSED;
 import static org.schabi.newpipe.player.helper.PlayerHelper.MinimizeMode.MINIMIZE_ON_EXIT_MODE_BACKGROUND;
 import static org.schabi.newpipe.player.helper.PlayerHelper.MinimizeMode.MINIMIZE_ON_EXIT_MODE_NONE;
 import static org.schabi.newpipe.player.helper.PlayerHelper.MinimizeMode.MINIMIZE_ON_EXIT_MODE_POPUP;
@@ -1002,12 +1000,10 @@ public final class MainPlayerUi extends VideoPlayerUi implements View.OnLayoutCh
         // check if landscape is correct
         final boolean videoInLandscapeButNotInFullscreen = isLandscape()
                 && !isFullscreen
-                && !player.isAudioOnly();
-        final boolean notPaused = player.getCurrentState() != STATE_COMPLETED
-                && player.getCurrentState() != STATE_PAUSED;
+                && !player.isAudioOnly()
+                && !isVerticalVideo;
 
         if (videoInLandscapeButNotInFullscreen
-                && notPaused
                 && !DeviceUtils.isTablet(context)) {
             toggleFullscreen();
         }

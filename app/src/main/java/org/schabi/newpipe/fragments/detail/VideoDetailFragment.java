@@ -2410,7 +2410,6 @@ public final class VideoDetailFragment
                         // Conditions when the player should be expanded to fullscreen
                         if (DeviceUtils.isLandscape(requireContext())
                                 && isPlayerAvailable()
-                                && player.isPlaying()
                                 && !isFullscreen()
                                 && !DeviceUtils.isTablet(activity)) {
                             player.UIs().get(MainPlayerUi.class)
